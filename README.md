@@ -49,3 +49,11 @@ The Study Poker navigation tab embeds a source snapshot from https://github.com/
 Study Poker → My Training provides focused sessions, confidence/reasoning capture, a mistake queue, saved progress and reflections. Study Poker → Poker Coach provides a clickable 169-hand matrix, selectable seats, 10–100 BB stacks, limp/raise/3-bet/4-bet/all-in scenarios, custom weighted ranges, simulated heads-up equity and pot odds. Scenario preferences are saved per demo user in localStorage.
 
 Coach guidance is explicitly heuristic, not solver output or an AI service. The equity worker uses the existing tested Hold'em evaluator; it does not calculate optimal action frequencies, multiway strategy, future-street EV or ICM. No API key or external server is required.
+
+## Poker Terminology
+
+Study Poker → Poker Terminology contains 206 original teaching entries in 14 categories, from basic table vocabulary through ranges, math, tournaments, live rules and advanced strategy. Each entry includes a definition, example and misconception. Category examples offer play/pause, manual stepping and replay, with reduced-motion support. The searchable glossary and saved terms are available without completing lessons.
+
+Each category quiz contains six choice questions, one four-pair matching exercise, and one ordering exercise. Scores use 11 possible points; matching earns partial credit and ordering earns one point for the full correct sequence. Drag/drop has tap matching and up/down ordering alternatives. Draft answers, lesson progress, bookmarks and the last 40 results are saved per demo user in browser localStorage. Reset starts a fresh quiz without deleting completed history.
+
+Run `node tests/terminology.cjs` for content completeness, quiz generation, scoring, resume, reset and saved-data validation checks.
