@@ -232,3 +232,5 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .timer-toolbar{position:fixed;right:16px;bottom:16px;z-index:10;display:flex;gap:10px;padding:10px;background:#101819ee;border:1px solid var(--line);border-radius:12px}.tv .content{padding-bottom:100px}@media(max-width:650px){.timer-toolbar{left:12px;right:12px;justify-content:center}.timer-toolbar button{font-size:14px;padding:10px}}
 
 .timer-mode .content{padding-bottom:110px}.timer-mode .heading .adminonly{display:none}
+
+.study-mode .heading .adminonly,.study-mode .topbar,.study-mode .footer{display:none}.study-mode .content{max-width:none;padding:20px}.study-mode .heading{margin-bottom:16px}.study-container{min-width:0}.study-frame{display:block;width:100%;height:calc(100vh - 160px);min-height:620px;border:1px solid var(--line);border-radius:14px;background:#0c1112}.study-container>p{margin-top:10px;font-size:13px}.study-container a{color:var(--green)}@media(max-width:650px){.study-mode .content{padding:14px 8px}.study-frame{height:calc(100dvh - 230px);min-height:560px}}

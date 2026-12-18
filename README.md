@@ -39,3 +39,7 @@ for test in tests/*.cjs; do node "$test" || exit 1; done
 ## Deployment
 
 Push to `main` to run the regression tests and deploy `dist/` to GitHub Pages through GitHub Actions. Pages uses GitHub Actions as its publishing source.
+
+## Study Poker
+
+The Study Poker navigation tab embeds a source snapshot from https://github.com/paedulapuram/studypoker in `dist/study-poker/`. It retains practice, hints, reviews, replay, notebook, stack drills and its existing demo login. Source provenance is in `dist/study-poker/SOURCE.md`. Study accounts and progress remain browser-local; localhost and hosted sites have separate storage.
