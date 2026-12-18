@@ -43,3 +43,9 @@ Push to `main` to run the regression tests and deploy `dist/` to GitHub Pages th
 ## Study Poker
 
 The Study Poker navigation tab embeds a source snapshot from https://github.com/paedulapuram/studypoker in `dist/study-poker/`. It retains practice, hints, reviews, replay, notebook, stack drills and its existing demo login. Source provenance is in `dist/study-poker/SOURCE.md`. Study accounts and progress remain browser-local; localhost and hosted sites have separate storage.
+
+## Study Poker training
+
+Study Poker → My Training provides focused sessions, confidence/reasoning capture, a mistake queue, saved progress and reflections. Study Poker → Poker Coach provides a clickable 169-hand matrix, selectable seats, 10–100 BB stacks, limp/raise/3-bet/4-bet/all-in scenarios, custom weighted ranges, simulated heads-up equity and pot odds. Scenario preferences are saved per demo user in localStorage.
+
+Coach guidance is explicitly heuristic, not solver output or an AI service. The equity worker uses the existing tested Hold'em evaluator; it does not calculate optimal action frequencies, multiway strategy, future-street EV or ICM. No API key or external server is required.

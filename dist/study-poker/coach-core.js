@@ -1,0 +1,29 @@
+/* Preflop exploration: explicit range model and chip odds, not a strategy solver. */
+(function(root){
+const ranks='AKQJT98765432',positions=['UTG','UTG+1','UTG+2','LJ','HJ','CO','BTN','SB','BB'];
+const hands=Array.from(ranks,(a,i)=>Array.from(ranks,(b,j)=>i===j?a+b:i<j?a+b+'s':b+a+'o')).flat();
+const defaults={hand:'AQs',hero:6,villain:5,stack:30,action:'raise',size:2.5,range:25,custom:'',raise:7.5};
+function strength(h){let a=14-ranks.indexOf(h[0]),b=14-ranks.indexOf(h[1]);return h.length===2?40+a*4:a*3+b*1.5+(h.endsWith('s')?5:0)-Math.max(0,a-b-1)*1.5}
+function combos(h){if(!hands.includes(h))throw Error('Unknown hand');const a=12-ranks.indexOf(h[0]),b=12-ranks.indexOf(h[1]),out=[];for(let s=0;s<4;s++)for(let t=0;t<4;t++){if(h.length===2?s>=t:h.endsWith('s')?s!==t:s===t)continue;out.push([a+s*13,b+t*13])}return out}
+const sorted=[...hands].sort((a,b)=>strength(b)-strength(a)||hands.indexOf(a)-hands.indexOf(b));
+function rangeWeights(percent){let left=1326*percent/100,out={};for(const h of sorted){let n=combos(h).length;out[h]=Math.max(0,Math.min(1,left/n));left-=n}return out}
+function parseRange(text){const out={};for(const token of text.trim().split(/[\s,]+/).filter(Boolean)){const [h,w='100',...extra]=token.split(':');if(!hands.includes(h)||!/^\d+(\.\d+)?$/.test(w)||+w<=0||+w>100||extra.length)throw Error('Use exact hands such as AA, KK, AQs:50, AKo. Weights must be above 0 and at most 100.');out[h]=+w/100}if(!Object.keys(out).length)throw Error('Enter at least one opponent hand.');return out}
+function normalize(input){const s={...defaults,...input};if(!hands.includes(s.hand))s.hand=defaults.hand;for(const k of ['hero','villain'])s[k]=Number.isInteger(+s[k])?Math.max(0,Math.min(8,+s[k])):defaults[k];if(s.hero===s.villain)s.villain=(s.hero+8)%9;s.stack=[10,15,20,30,50,100].includes(+s.stack)?+s.stack:30;if(!['open','limp','raise','3bet','4bet','allin'].includes(s.action))s.action='raise';if(['limp','raise'].includes(s.action)&&s.villain>s.hero){if(s.hero===0)s.action='3bet';else s.villain=s.hero-1}if(s.action==='open'&&s.hero===8){s.action='limp';s.villain=7}s.range=Math.max(1,Math.min(100,+s.range||25));s.size=Math.max(2,Math.min(s.stack,+s.size||2.5));s.raise=Math.max(2,Math.min(s.stack,+s.raise||7.5));s.custom=typeof s.custom==='string'?s.custom:'';return s}
+function spot(input){const s=normalize(input),posted=i=>i===8?1:i===7?.5:0;let hero=posted(s.hero),villain=posted(s.villain),previous=1;
+if(s.action==='limp')villain=1;
+if(s.action==='raise')villain=s.size;
+if(s.action==='3bet'){hero=Math.min(2.5,s.stack);villain=Math.min(s.stack,Math.max(4,s.size));previous=hero}
+if(s.action==='4bet'){hero=Math.min(8,s.stack);villain=Math.min(s.stack,Math.max(13.5,s.size));previous=hero}
+if(s.action==='allin'){if(s.villain>s.hero)hero=Math.min(2.5,s.stack);villain=s.stack;previous=hero||1}
+if(s.action==='open')villain=posted(s.villain);
+const dead=[7,8].filter(i=>i!==s.hero&&i!==s.villain).reduce((a,i)=>a+posted(i),0),pot=hero+villain+dead,high=Math.max(hero,villain,1),call=Math.max(0,high-hero),minRaise=Math.min(s.stack,high+Math.max(1,high-previous));
+return {s,hero,villain,pot,call,odds:call/(pot+call||1),minRaise,canRaise:s.action!=='allin'&&villain<s.stack&&high<s.stack};}
+function guidance(input){const {s,call,odds,canRaise}=spot(input),h=s.hand,a=14-ranks.indexOf(h[0]),b=14-ranks.indexOf(h[1]),pair=h.length===2,suited=h.endsWith('s'),premium=['AA','KK','QQ','AKs','AKo'].includes(h),late=s.hero>=5;
+let action='Fold';if(s.action==='open'||s.action==='limp'){const playable=premium||(pair&&(late||a>=7))||(a===14&&(suited||b>=(late?8:11)))||(suited&&b>=(late?7:10)&&a-b<=3)||(late&&a>=12&&b>=10);action=playable?'Raise':call===0?'Check':'Fold'}else if(s.action==='raise'){action=premium?'Raise':(pair&&a>=8||suited&&a>=12&&b>=10||h==='AQo')?'Call':'Fold'}else{action=['AA','KK'].includes(h)?(s.action==='allin'?'Call':'Raise'):s.stack<=20&&['QQ','JJ','AKs','AKo'].includes(h)?'Call':'Fold'}
+if(action==='Raise'&&!canRaise)action=call?'Call':'Check';
+const features=pair?`${h} is a pocket pair: 6 combinations before blockers. Lower pairs rely more on improving and sufficient implied odds.`:suited?`${h} has 4 suited combinations. Suitedness adds flush potential; ${a-b<=2?'connected ranks also offer straight potential.':'the rank gap limits some straight possibilities.'}`:`${h} has 12 offsuit combinations. It cannot make a flush using both hole cards, and weaker kickers risk domination.`;
+const position=(s.hero+2)%9>(s.villain+2)%9?'You act later than this opponent after the flop.':s.hero>=7?'From the blinds you usually act early after the flop.':'Post-flop position depends on the opponent; early seats also have more players behind in unopened pots.';
+return {action,features,explanation:`${positions[s.hero]} · ${s.stack} BB · ${s.action==='open'?'unopened pot':'facing '+s.action}. ${position} ${s.stack<=20?'Short stacks leave less room for speculative calls.':'Deeper stacks make future betting and equity realization important.'} ${call?`A call needs ${(odds*100).toFixed(1)}% equity if no further betting occurs.`:'There is no call cost in this spot.'} This is a simplified teaching rule, not an EV comparison. Changing the opponent range changes equity; it does not turn this rule into a solver.`};}
+function distribution(hand,weights){const hero=combos(hand)[0],out=[];for(const [h,w] of Object.entries(weights))if(w>0)for(const cards of combos(h))if(!cards.some(c=>hero.includes(c)))out.push({cards,weight:w});if(!out.length)throw Error('No opponent combinations remain after removing your cards.');return {hero,opponents:out}}
+const api={ranks,positions,hands,defaults,combos,rangeWeights,parseRange,normalize,spot,guidance,distribution};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CoachCore=api;
+})(typeof globalThis!=='undefined'?globalThis:this);

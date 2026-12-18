@@ -41,7 +41,7 @@ body #aa-room .seat[data-seat="9"] .cards{left:calc(50% - 32px)}
 </style><style>
 body #aa-room .seat[data-seat="4"] .cards{left:calc(50% + 14px)}
 body #aa-room .seat[data-seat="6"] .cards{left:calc(50% - 14px)}
-</style><link rel="stylesheet" href="stack-module.css"></head><body><section id="auth-screen" aria-label="StudyPoker account">
+</style><link rel="stylesheet" href="stack-module.css"><link rel="stylesheet" href="training.css?v=1"><link rel="stylesheet" href="coach.css?v=1"></head><body><section id="auth-screen" aria-label="StudyPoker account">
 <div class="brand">StudyPoker ♠</div><h1 id="auth-title">Welcome to StudyPoker</h1><p>Pick up your practice where you left off.</p>
 <div class="auth-tabs" aria-label="Account action"><button id="auth-login-tab" type="button" aria-pressed="true">Sign in</button><button id="auth-signup-tab" type="button" aria-pressed="false">Sign up</button></div>
 <form id="auth-form"><label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label><label>Password<input id="auth-password" name="password" type="password" autocomplete="current-password" required></label><label id="auth-confirm-label" hidden>Confirm password<input id="auth-confirm" name="confirm" type="password" autocomplete="new-password"></label><p id="auth-error" role="alert" hidden></p><button id="auth-submit" type="submit">Sign in</button></form>
@@ -160,7 +160,8 @@ function advance(){if(phase!=='replay')return;events.push(queue[queueIndex++]);i
 function tick(){stop();timer=setTimeout(advance,950)}
 function next(){seatOffset=(seatOffset+1)%9;const list=valid(state.position),i=list.indexOf(state.situation);if(i+1<list.length)start(state.position,list[i+1]);else{const p=(physicalSeat(state.position)+1)%9;start(p,valid(p)[0])}}
 q('position').onchange=e=>start(Number(e.target.value));q('category').onchange=e=>{state.hand=categories[e.target.value][0];start(state.position,state.situation)};q('hand').onchange=e=>{state.hand=e.target.value;start(state.position,state.situation)};q('situation').onchange=e=>start(state.position,e.target.value);q('hint-button').onclick=()=>{q('hint').hidden=!q('hint').hidden;q('hint').textContent='Suggested action: '+exactHint();q('hint-button').textContent=q('hint').hidden?'Show hint':'Hide hint'};q('practice').onclick=()=>{showPage(false);render()};q('notebook').onclick=()=>showPage(true);
+window.studyPracticeLessons={describe(input){const previous={state,scenario,events,followup};try{if(!hands[input.hand]||!valid(input.position).includes(input.situation))throw Error('Unsupported practice situation');state={...state,...input};followup=false;scenario=setup(state.position,state.situation);events=[...scenario.initial];const choices=['Fold',callLabel(),raiseLabel()];return {title:state.hand+' · '+positions[state.position],prompt:prompt(),assumptions:'9 players · 100 BB starting stacks · 0.5 / 1 BB · no ante',choices,correct:choices[recommended()],explanation:exactHint()+' '+explanation()}}finally{state=previous.state;scenario=previous.scenario;events=previous.events;followup=previous.followup}}};
 start(state.position,state.situation,false);
 })();
 </script>
-<script src="stack-module.js"></script></body></html>
+<script src="stack-module.js?v=training1"></script><script src="training-core.js?v=1"></script><script src="training.js?v=1"></script><script src="coach-core.js?v=1"></script><script src="coach.js?v=1"></script></body></html>
