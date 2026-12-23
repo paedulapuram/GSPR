@@ -234,3 +234,69 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .timer-mode .content{padding-bottom:110px}.timer-mode .heading .adminonly{display:none}
 
 .study-mode .heading .adminonly,.study-mode .topbar,.study-mode .footer{display:none}.study-mode .content{max-width:none;padding:20px}.study-mode .heading{margin-bottom:16px}.study-container{min-width:0}.study-frame{display:block;width:100%;height:calc(100vh - 160px);min-height:620px;border:1px solid var(--line);border-radius:14px;background:#0c1112}.study-container>p{margin-top:10px;font-size:13px}.study-container a{color:var(--green)}@media(max-width:650px){.study-mode .content{padding:14px 8px}.study-frame{height:calc(100dvh - 230px);min-height:560px}}
+
+
+.tv .air-board{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.tv .air-scroll{--row:3.6vh;overflow-y:auto;max-height:calc(10 * var(--row));scrollbar-width:thin;scrollbar-color:var(--green) transparent}
+.tv .air-scroll table{width:100%;min-width:0;table-layout:fixed;border-spacing:0}
+.tv .air-scroll :is(th,td){height:var(--row);box-sizing:border-box;line-height:1.1;padding:0 .45vw;font-size:min(2.15vh,1.35vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;letter-spacing:normal}
+.tv .air-scroll th{position:sticky;top:0;background:#203632;z-index:1}
+.air-scroll th:first-child{width:12%}
+.air-scroll th:nth-child(2){width:26%}
+.air-scroll th:nth-child(3){width:23%}
+.air-scroll th:nth-child(4){width:15%}
+.air-scroll th:last-child{width:24%}
+.tv .air-scroll tr>:first-child:not([colspan]){text-align:center;padding-inline:0;font-variant-numeric:tabular-nums;font-weight:700}
+.tv .air-scroll .air-rank{color:#e8c58a}
+.air-scroll .air-label{display:flex;align-items:center;gap:.32em;white-space:nowrap}
+.air-scroll .air-label svg{display:block;flex:0 0 1em;width:1em;height:1em;fill:none;stroke:#86e8bb;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.air-scroll th:nth-child(3) svg{stroke:#e8c58a}
+.tv .air-scroll :is(td,th):nth-child(3),.tv .air-scroll :is(td,th):nth-child(4){font-variant-numeric:tabular-nums;text-align:right}
+.air-scroll th:nth-child(3) .air-label{justify-content:flex-end}
+.tv .air-scroll :is(td,th):last-child{padding-left:.8vw}
+.tv .air-scroll th{font-size:min(1.18vw,2vh)}
+.air-Playing{color:var(--green)}.air-Eliminated{color:#ffa694}.air-Waiting{color:#efc27e}
+@media (orientation:landscape){
+.tv .content:has(.air-board){height:100dvh;box-sizing:border-box;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:1vh;padding:1vh 1.4vw 8vh}
+.tv .content:has(.air-board) :is(.heading,.metrics){margin:0}
+.tv .content:has(.air-board) .heading h1{font-size:min(3.4vh,2.4vw);line-height:1.1}
+.tv .content:has(.air-board) .heading :is(p,.eyebrow){margin:0!important;font-size:1.6vh;line-height:1.2}
+.tv .metrics{grid-template-columns:repeat(3,1fr)}
+.tv .metric{padding:1vh 1.1vw}
+.tv .metric small{font-size:min(2vh,1.3vw);line-height:1.15}
+.tv .metric .number{font-size:4vh;margin:.25vh 0;line-height:1.1}
+.tv .metric .number .muted{font-size:2.6vh!important}
+.tv .grid:has(.air-board){grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:1vw}
+.tv .rightcol:has(.air-board){grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);min-height:0;gap:1vh}
+.tv .rightcol .panelhead{padding:.65vh 1vw}
+.tv .rightcol .panelhead h2{font-size:2.6vh;line-height:1.1}
+.tv .payout{font-size:2.15vh;line-height:1.05;padding:.55vh 1vw}
+.tv .payout small{font-size:1.65vh}
+.tv .payout .amount{font-size:3vh}
+.tv .payout .place{width:4vh;height:4vh;font-size:2vh}
+.tv .air-board{container-type:size;display:flex;flex-direction:column}
+.tv .air-board .panelhead{height:11cqh;box-sizing:border-box;flex:none}
+.tv .air-scroll{--row:8.85cqh;max-height:89cqh}
+.tv .air-scroll :is(td,th){font-size:min(5.5cqh,1.32vw)}
+.tv .clockpanel{display:flex;flex-direction:column;justify-content:space-evenly;padding:1vh 1.2vw;min-height:0}
+.tv .clockpanel :is(.clocktop,.blinds,.timer,.next-blind-line,.progress,.clock-stacks,.stack-context,.clock-stack strong){margin:0}
+.tv .clockpanel .clocktop{flex-wrap:nowrap}
+.tv .clockpanel :is(.eyebrow,.pill,.clocktop small){font-size:min(2.25vh,1.5vw)}
+.tv .clockpanel .blinds{grid-template-columns:1.5fr 1fr;padding:1vh 0}
+.tv .clockpanel .blinds .number{font-size:min(5.2vh,3.6vw);line-height:1.15}
+.tv .clockpanel .timer{font-size:min(16vh,11vw);line-height:1}
+.tv .clockpanel .next-blind-line{font-size:min(3vh,2.1vw);padding:0}
+.tv .clockpanel .clock-stacks{padding:1vh 0 0}
+.tv .clock-stack-grid{grid-template-columns:repeat(3,1fr);gap:.5vw}
+.tv .clock-stack strong{font-size:min(3.7vh,2.6vw)}
+.tv .clock-stack>span,.tv .clock-stack small{display:block;font-size:min(2.35vh,1.6vw)}
+.tv .clockpanel .stack-context{font-size:1.8vh;margin-top:.6vh}
+.tv .timer-toolbar{bottom:.5vh;left:auto;padding:.45vh;gap:.55vw}
+.tv .timer-toolbar button{font-size:1.9vh;padding:.8vh .8vw;min-height:0}
+}
+@media(orientation:portrait){.tv .air-scroll{--row:38px}.tv .air-scroll :is(td,th){font-size:3vw}.tv .timer-toolbar{flex-wrap:wrap}}
+
+@media(orientation:portrait){.tv .air-scroll th{font-size:2.65vw}}
+
+.tv .air-scroll thead th{font-size:min(4.9cqh,1.15vw)}
+@media(orientation:portrait){.tv .air-scroll thead th{font-size:2.45vw}}
