@@ -10,7 +10,16 @@ test('TV countdown and level labels', async ({page})=>{
   await page.locator('#modal [name=date]').fill('2099-12-24');
   await page.locator('#modal [name=startTime]').fill('18:00');
   await page.getByRole('button',{name:'Save tournament'}).click();
+  await page.getByRole('button',{name:'Edit tournament'}).click();
+  const start=page.locator('#modal [name=startTime]');
+  await expect(start).toHaveValue('18:00');
+  await start.fill('19:30');
+  await page.getByRole('button',{name:'Save changes'}).click();
+  await page.reload();
   await page.getByRole('button',{name:'Open tournament'}).click();
+  await page.getByRole('button',{name:'Edit tournament'}).click();
+  await expect(start).toHaveValue('19:30');
+  await page.getByRole('button',{name:'Cancel'}).click();
   await page.locator('[data-action=timer]').first().click();
   await page.locator('[data-action=timer-display]').click();
   await expect(page.locator('#event-label')).toHaveText('Starts in');
