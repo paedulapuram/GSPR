@@ -57,4 +57,19 @@ assert.equal(stats(pve).pool,pool);assert.equal(pve.ends,deadline);assert(pve.ru
 assert.equal(tableNumbers(pve,1).live.length,8);assert.equal(tableNumbers(pve,2).live.length,0);
 assert.equal(JSON.stringify(pve.players.map(p=>[p.chips,p.entries,p.out])),ledger);
 assert.equal(JSON.parse(localStorage.getItem(key)).tournaments.at(-1).tableCount,1);
+
+const pre={...pve,id:'pre',startedAt:null,running:false,completedAt:null,level:0,remaining:pve.levels[0].seconds,players:[{id:'test',name:'Test',chips:20000,out:false,entries:[purchase(pve,'buyin',true)]}]};
+db.tournaments.push(pre);db.selected=pre.id;
+assert(players(pre,true).includes('data-remove-registration='));
+assert(players(pre,true).includes('data-roster-status='));
+assert(players(pre,true).includes('Rank 1'));
+confirmRegistrationRemoval(pre,pre.players[0]);
+action('toggle');assert(!players(pre,true).includes('data-remove-registration='));
+action('toggle');assert(!canRemoveRegistration(pre));assert.strictEqual(submit(),false);
+assert.equal(pre.players.length,1);
+pre.completedAt=Date.now();assert(!canRemoveRegistration(pre));
+const upcoming={...pre,id:'upcoming',startedAt:null,completedAt:null,remaining:pre.levels[0].seconds};
+db.tournaments.push(upcoming);db.selected=upcoming.id;
+confirmRegistrationRemoval(upcoming,upcoming.players[0]);assert(submit());
+assert.equal(upcoming.players.length,0);assert.equal(pre.players.length,1);
 `,c);console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
