@@ -6,4 +6,24 @@ db.selected=first.id;view='event';const wasRunning=first.running;action('timer')
 duplicateLive(first.id);submit({get:()=> 'Saved duplicate'});const duplicate=current();assert.equal(view,'overview');assert.equal(tournamentStatus(duplicate),'upcoming');assert(!duplicate.running);assert.notEqual(duplicate.id,first.id);assert.equal(duplicate.level,0);assert.equal(duplicate.remaining,duplicate.levels[0].seconds);assert(roomOverview().includes('Saved duplicate'));action('toggle');assert.equal(tournamentStatus(duplicate),'running');action('finish');submit();assert.equal(tournamentStatus(duplicate),'past');assert(!roomOverview().includes('Player profiles'));
 const four={players:[{id:'existing',name:'One',chips:20000,out:false,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]}],buy:100,fee:0,stack:20000};const selection={getAll:()=>['One','Two','Three','Four'],get:()=>''};registerSelectedPlayers(four,selection);assert.equal(four.players.length,4);assert.equal(four.players[0].chips,20000);registerSelectedPlayers(four,selection);assert.equal(four.players.length,4);assert(players(four,true).includes('Four'));assert(players(four,true).includes('Registered · awaiting buy-in'));assert.equal(JSON.parse(JSON.stringify(four)).players.length,4);assert(playerSelection(four).includes('Already registered'));
 db.playerProfiles.push({id:'directory-only',name:'Directory Only',style:'',description:'',achievements:''});const allPicker=playerSelection({players:[]});assert(allPicker.includes('Directory Only'));assert(allPicker.includes('All app players'));assert(allPicker.includes('Available'));
+
+const live={...first,level:2,startedAt:1,remaining:900,running:false,completedAt:null};
+const source=BlindLibrary.get('turbo');
+source.levels.splice(1,0,{break:true,name:'Break',seconds:180});
+const updated=refreshPlan(live,source);
+assert.equal(updated.level,3);assert.equal(updated.remaining,300);
+assert.equal(updated.levels[3].name,'Level 3');
+assert.equal(live.level,2);assert.equal(live.remaining,900);
+assert.throws(()=>refreshPlan({...live,completedAt:1},source));
+assert.throws(()=>refreshPlan({...live,level:5},BlindLibrary.get('deepstack')));
+const runningPlan=refreshPlan({...live,running:true,ends:Date.now()+900000},source);
+assert(Math.abs(runningPlan.ends-Date.now()-300000)<100);
+db.selected=first.id;
+const roster=first.players;
+first.level=0;first.remaining=1200;first.running=false;first.startedAt=null;first.completedAt=null;
+BlindLibrary.restore(custom.id);
+first.structureId=custom.id;
+document.querySelector('#refresh-source').value=custom.id;
+action('refresh-blinds');submit({get:()=>custom.id});
+assert.equal(first.levels[0].bb,999);assert.equal(first.remaining,1200);assert.strictEqual(first.players,roster);
 `,c);console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
