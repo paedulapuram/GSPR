@@ -1,0 +1,35 @@
+const { test, expect } = require('@playwright/test');
+
+test('next break follows the clock across levels, pauses, TV and breaks', async ({page})=>{
+  await page.clock.install({time:new Date('2026-12-25T12:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-12-25T12:01:00Z'));
+  await page.goto('/');
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password').fill('admin');
+  await page.getByRole('button',{name:'Sign in'}).click();
+  const action = name=>page.locator('[data-action="'+name+'"]').first().click();
+  await action('create');
+  await action('custom-create');
+  await page.locator('#modal [name=name]').fill('Break clock test');
+  await page.getByRole('button',{name:'Save tournament'}).click();
+  await page.getByRole('button',{name:'Open tournament'}).click();
+  const clock=page.locator('#breaktime');
+  await expect(clock).toHaveText('01:40:00');
+  await action('toggle');
+  await page.clock.fastForward(1000);
+  await expect(clock).toHaveText('01:39:59');
+  await action('toggle');
+  await page.clock.fastForward(60000);
+  await expect(clock).toHaveText('01:39:59');
+  await action('toggle');
+  await action('timer');
+  await action('timer-display');
+  await page.clock.fastForward(2400000);
+  await expect(clock).toHaveText('00:59:59');
+  await page.clock.fastForward(3599000);
+  await expect(page.locator('#breaklabel')).toHaveText('Play resumes in');
+  await expect(clock).toHaveText('00:10:00');
+  await page.clock.fastForward(600000);
+  await expect(page.locator('#breaklabel')).toHaveText('Next break in');
+  await expect(clock).toHaveText('01:40:00');
+});
