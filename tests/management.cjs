@@ -72,4 +72,28 @@ const upcoming={...pre,id:'upcoming',startedAt:null,completedAt:null,remaining:p
 db.tournaments.push(upcoming);db.selected=upcoming.id;
 confirmRegistrationRemoval(upcoming,upcoming.players[0]);assert(submit());
 assert.equal(upcoming.players.length,0);assert.equal(pre.players.length,1);
+
+const timedSource=BlindLibrary.save({name:'Dynamic',levels:BlindLibrary.get('standard').levels,timing:[25,20,15]});
+assert.throws(()=>BlindLibrary.save({...timedSource,timing:[15,12,0]}));
+editBlindStructure(timedSource.id);
+assert(blindDetail().includes('4–6 players'));
+const clock={...pre,completedAt:null,id:'clock',startedAt:Date.now(),running:true,ends:Date.now()+900000,players:Array.from({length:7},(_,i)=>({id:'p'+i,name:'P'+i,table:i%2+1,out:false,entries:[purchase(pre,'buyin')]})),levels:BlindLibrary.get('standard').levels};
+db.tournaments.push(clock);db.selected=clock.id;
+document.querySelector('#refresh-source').value=timedSource.id;action('refresh-blinds');submit({get:()=>timedSource.id});save();
+assert.equal(clock.minutes,25);assert.equal(remaining(clock),1200);
+clock.players[0].out=true;save();assert.equal(clock.minutes,20);assert.equal(remaining(clock),900);
+clock.players[1].out=clock.players[2].out=clock.players[3].out=true;save();
+assert.equal(clock.minutes,15);assert.equal(remaining(clock),600);assert.equal(clock.levels[5].seconds,600);
+action('toggle');clock.players[3].out=false;save();assert.equal(clock.remaining,900);assert(!clock.running);
+clock.level=5;clock.remaining=222;clock.players[3].out=true;save();
+assert.equal(clock.remaining,222);assert.equal(clock.levels[6].seconds,900);
+clock.level=6;clock.remaining=100;
+const faster=BlindLibrary.save({...timedSource,timing:[15,12,10]});
+assert.equal(clock.levels[6].seconds,900);
+document.querySelector('#refresh-source').value=faster.id;action('refresh-blinds');submit({get:()=>faster.id});save();
+assert.equal(clock.level,7);assert.equal(clock.remaining,600);assert.equal(clock.levels[5].seconds,600);
+clock.players[3].out=false;save();assert.equal(clock.remaining,720);
+document.querySelector('#refresh-source').value='standard';action('refresh-blinds');submit({get:()=>'standard'});save();assert.equal(clock.timing,null);assert.equal(clock.remaining,1200);
+values.structureId=faster.id;createLiveTournament();submit({get:k=>values[k]});save();
+assert.equal(current().remaining,900);assert.equal(current().timing[2],10);
 `,c);console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
