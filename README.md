@@ -69,13 +69,12 @@ npm run test:report
 ```
 
 Playwright starts a local server for dist on 127.0.0.1:4471 and closes it after
-the run. Leave this port free. Each case uses a clean browser context. The
+the run. Leave this port free. The default login run reuses one Chrome window and tab, clearing local site data, session storage and cookies between cases. A failed test can restart the worker. The
 mobile project emulates a phone viewport and touch input in Chrome.
 For bundled Chromium, run `npx playwright install chromium` and then
 `PW_CHANNEL=chromium npm run test:smoke`.
 
-Run only login checks with `npm run test:login`, or select a project with
-`npm run test:login -- --project=mobile`. The HTML report is in
+Run visibly with `npm run test:login -- --headed`. Filter with `--grep mobile` or `--grep desktop`. For fresh contexts per case use `GSPR_ISOLATED=1 npm run test:login -- --project=mobile` or omit the project for both sizes. The HTML report is in
 playwright-report/index.html. Failed tests retain a screenshot and trace in
 test-results. Both directories are ignored by Git.
 

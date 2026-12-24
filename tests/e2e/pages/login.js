@@ -8,8 +8,8 @@ class LoginPage {
     this.overview = page.getByRole('heading', { name: 'Room overview' });
   }
 
-  async open() {
-    await this.page.goto('./');
+  async open(baseURL) {
+    await this.page.goto(baseURL || './');
   }
 
   async signIn(username = 'admin', password = 'admin') {

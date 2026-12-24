@@ -1,6 +1,6 @@
 const { test, expect } = require('./fixtures');
 
-test.describe('Login @smoke', () => {
+function loginCases() {
   test('fields are editable and password is masked', async ({ login }) => {
     await expect(login.username).toBeEditable();
     await expect(login.password).toBeEditable();
@@ -56,4 +56,12 @@ test.describe('Login @smoke', () => {
     await expect(login.username).toBeVisible();
     await expect(login.overview).toHaveCount(0);
   });
-});
+}
+
+const modes = process.env.GSPR_ISOLATED ? ['project'] : ['desktop', 'mobile'];
+for (const mode of modes) {
+  test.describe('Login @smoke ' + mode, () => {
+    test.use({ screenMode: mode });
+    loginCases();
+  });
+}
