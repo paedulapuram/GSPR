@@ -41,9 +41,9 @@ db.tournaments.push(pve);db.selected=pve.id;
 const deadline=pve.ends;
 action('draw-tables');$('#draw-count').onchange({target:{value:'2'}});submit();save();
 assert.equal(tableNumbers(pve,1).live.length,8);assert.equal(tableNumbers(pve,2).live.length,8);
-const p1=tableNumbers(pve,1).live[0];p1.out=true;p1.chips=0;
+const p1=tableNumbers(pve,1).live[0];const vacated=p1.seatNo;p1.out=true;p1.chips=0;
 registerSelectedPlayers(pve,{get:()=>'',getAll:()=>['Late']});save();
-const late=pve.players.at(-1);assert.equal(late.table,1);assert.equal(tableNumbers(pve,1).waiting,1);
+const late=pve.players.at(-1);assert.equal(late.seatNo,vacated);assert.equal(late.table,1);assert.equal(tableNumbers(pve,1).waiting,1);
 quickPurchase(late.id,'buyin',true);
 assert.equal(tableNumbers(pve,1).live.length,8);
 quickPurchase(p1.id,'plus',true);assert.equal(stats(pve).active.length,17);
@@ -107,6 +107,11 @@ for(const preset of [[25,20,15],[15,12,10]]){
   const cutoff=event.ends;
   for(const n of [1,2,3]){
     action('draw-tables');$('#draw-count').onchange({target:{value:String(n)}});$('#shuffle-tables').onclick();submit();save();
+    const snapshot=JSON.parse(localStorage.getItem(key)).tournaments.find(t=>t.id===event.id);
+    for(const table of tableIds(n)){
+      const numbers=snapshot.players.filter(p=>p.table===table).map(p=>p.seatNo).sort((a,b)=>a-b);
+      assert.deepEqual(numbers,numbers.map((_,i)=>i+1));
+    }
     const counts=tableIds(n).map(i=>tableNumbers(event,i).live.length);
     assert.equal(counts.reduce((a,b)=>a+b),17);
     assert(Math.max(...counts)-Math.min(...counts)<=1);assert.equal(event.ends,cutoff);

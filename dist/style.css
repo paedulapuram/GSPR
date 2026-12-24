@@ -331,3 +331,5 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .metric:has(#breaktime){container-type:inline-size}
 .metric #breaktime{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:min(2.75rem,19cqw)}
 .tv .metric #breaktime{font-size:min(4vh,19cqw)}
+
+.seat-tag{display:inline-block;color:var(--green);background:#243b2c;border-radius:6px;padding:2px 7px;font-size:.9rem;font-weight:650;white-space:nowrap}

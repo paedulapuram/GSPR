@@ -1,0 +1,25 @@
+const {test,expect}=require('@playwright/test');
+test('shuffled table and seat assignments survive reload',async({page})=>{
+  await page.goto('/');
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password').fill('admin');
+  await click('Sign in');
+  await page.locator('[data-action=create]').first().click();
+  await click('Create custom tournament');
+  await page.locator('#modal [name=name]').fill('Seat test');
+  await page.locator('[name=newPlayers]').fill('Alex\nBlair\nCasey\nDev\nEli\nFran\nGus');
+  await click('Save tournament');
+  await click('Open tournament');
+  await click('Draw tables');
+  await page.selectOption('#draw-count','3');
+  await click('Shuffle again');
+  const preview=await page.locator('#seat-preview>div').evaluateAll(groups=>groups.map(g=>Array.from(g.querySelectorAll('p'),p=>p.textContent.replace(' · Waiting',''))));
+  expect(preview.flat()).toHaveLength(7);
+  await click('Apply draw');
+  await page.reload();
+  await click('Open tournament');
+  const saved=await page.locator('.seating details').evaluateAll(groups=>groups.map(g=>Array.from(g.querySelectorAll('p'),p=>p.textContent.replace(' · Waiting',''))));
+  expect(saved).toEqual(preview);
+  expect(await page.locator('.playerspanel .seat-tag').count()).toBe(7);
+});
