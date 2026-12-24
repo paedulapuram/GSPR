@@ -306,3 +306,10 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .roster-picks .choice{cursor:pointer;overflow-wrap:anywhere}
 .roster-picks .choice:has(:checked){border-color:var(--green);background:#16352e}
 .roster-picks .choice:has(:disabled){opacity:.65;cursor:default}
+
+.seating{padding:18px;margin:16px 0}
+.seat-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:14px 0}
+.seat-stats>div{padding:15px;background:#102822;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.seat-stats strong{color:var(--green);font-size:1.2rem}
+.seat-stats p{margin:6px 0}
+.playerspanel select.seat-choice{display:block;width:120px;min-height:36px;margin-top:8px;padding:5px;font-size:16px}

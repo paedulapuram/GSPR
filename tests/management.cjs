@@ -34,4 +34,27 @@ action('select-players');
 submit({get:()=>'',getAll:()=>['New A','New B','New C','New D','new d']});
 assert.equal(first.players.length,countBefore+4);
 assert.equal(current().players.at(-1).entries.length,0);
+
+const pve={...first,id:'pve',name:'PVE',running:true,startedAt:Date.now(),ends:Date.now()+450000,
+  players:Array.from({length:16},(_,i)=>({id:'seat'+i,name:'Player '+i,entries:[purchase(first,'buyin',true)],chips:first.stack,out:false}))};
+db.tournaments.push(pve);db.selected=pve.id;
+const deadline=pve.ends;
+action('draw-tables');submit();save();
+assert.equal(tableNumbers(pve,1).live.length,8);assert.equal(tableNumbers(pve,2).live.length,8);
+const p1=tableNumbers(pve,1).live[0];p1.out=true;p1.chips=0;
+registerSelectedPlayers(pve,{get:()=>'',getAll:()=>['Late']});save();
+const late=pve.players.at(-1);assert.equal(late.table,1);assert.equal(tableNumbers(pve,1).waiting,1);
+quickPurchase(late.id,'buyin',true);
+assert.equal(tableNumbers(pve,1).live.length,8);
+quickPurchase(p1.id,'plus',true);assert.equal(stats(pve).active.length,17);
+registerSelectedPlayers(pve,{get:k=>k==='seat'?'2':'',getAll:()=>['Manual']});save();
+assert.equal(pve.players.at(-1).table,2);
+assert(players(pve,true).includes('View players'));assert(tvLeaderboard(pve).includes('T1 ·'));
+for(const p of pve.players.slice(0,9)){p.out=true;p.chips=0}
+const pool=stats(pve).pool,ledger=JSON.stringify(pve.players.map(p=>[p.chips,p.entries,p.out]));
+action('merge-tables');submit();save();
+assert.equal(stats(pve).pool,pool);assert.equal(pve.ends,deadline);assert(pve.running);
+assert.equal(tableNumbers(pve,1).live.length,8);assert.equal(tableNumbers(pve,2).live.length,0);
+assert.equal(JSON.stringify(pve.players.map(p=>[p.chips,p.entries,p.out])),ledger);
+assert.equal(JSON.parse(localStorage.getItem(key)).tournaments.at(-1).tableCount,1);
 `,c);console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
