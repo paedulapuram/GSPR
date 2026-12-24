@@ -300,3 +300,9 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 
 .tv .air-scroll thead th{font-size:min(4.9cqh,1.15vw)}
 @media(orientation:portrait){.tv .air-scroll thead th{font-size:2.45vw}}
+
+.timer-toolbar{flex-wrap:wrap;max-width:calc(100vw - 32px)}
+.selection-box .roster-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));max-height:38vh;overflow:auto;padding:3px}
+.roster-picks .choice{cursor:pointer;overflow-wrap:anywhere}
+.roster-picks .choice:has(:checked){border-color:var(--green);background:#16352e}
+.roster-picks .choice:has(:disabled){opacity:.65;cursor:default}
