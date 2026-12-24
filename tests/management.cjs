@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm'),assert=require('assert');const store={},nodes={};const el=s=>nodes[s]??=( {innerHTML:'',value:'standard',style:{}});const c={assert,crypto:require('crypto').webcrypto,URLSearchParams,location:{search:''},window:{addEventListener(){}},document:{body:{classList:{remove(){}}},querySelector:el,querySelectorAll:()=>[]},localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},sessionStorage:{getItem:()=>null},setInterval(){},setTimeout(){},Date};vm.createContext(c);for(const f of ['blind-library.js','app.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../dist',f),'utf8'),c);vm.runInContext(`
+const fs=require('fs'),vm=require('vm'),assert=require('assert');const store={},nodes={};const el=s=>nodes[s]??=( {innerHTML:'',value:'standard',style:{}});const c={results:[],assert,crypto:require('crypto').webcrypto,URLSearchParams,location:{search:''},window:{addEventListener(){}},document:{body:{classList:{remove(){}}},querySelector:el,querySelectorAll:()=>[]},localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},sessionStorage:{getItem:()=>null},setInterval(){},setTimeout(){},Date};vm.createContext(c);for(const f of ['blind-library.js','app.js'])vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../dist',f),'utf8'),c);vm.runInContext(`
 assert.equal(BlindLibrary.list().length,3);let submit;modal=(title,html,fn)=>{submit=fn};render=()=>{};createLiveTournament();const values={structureId:'standard',name:'Friday',venue:'Room',date:'2026-12-15',buy:100,fee:0,stack:20000,rebuy:100,rebuyStack:20000,rebuyFee:0,addon:50,addonStack:15000};submit({get:k=>values[k]});const first=current();assert.equal(first.levels[0].seconds,1200);assert(first.levels[5].break);values.name='Saturday';values.structureId='turbo';createLiveTournament();submit({get:k=>values[k]});const second=current();assert.equal(second.levels[0].seconds,600);assert.notEqual(first.id,second.id);const edit=BlindLibrary.get('standard');edit.levels[0].bb=999;assert.throws(()=>BlindLibrary.save(edit));edit.id=undefined;const custom=BlindLibrary.save(edit);assert.equal(custom.levels[0].bb,999);assert.equal(BlindLibrary.get('standard').levels[0].bb,200);BlindLibrary.remove(custom.id);assert.equal(first.levels[0].bb,200);BlindLibrary.remove('standard');assert.equal(BlindLibrary.list().length,3);assert.equal(first.levels.length,19);BlindLibrary.restore('standard');assert.equal(BlindLibrary.list().length,3);action('toggle');assert(second.running);action('toggle');assert(!second.running);assert.equal(second.remaining,600);second.running=true;second.ends=Date.now()-1000;sync(second);assert.equal(second.level,1);assert.equal(first.level,0);deleteLive(second.id);submit();assert.equal(db.tournaments.length,1);assert.equal(db.trash.length,1);assert(!db.trash[0].running);assert.equal(first.players.length,0);assert(tournamentList().includes('Friday'));assert(blindLibraryView().includes('Deepstack'));assert.throws(()=>BlindLibrary.validate([{sb:500,bb:200,ante:0,seconds:600}]));
 rememberPlayer('Alice');rememberPlayer('alice');assert.equal(db.playerNames.filter(n=>n.toLowerCase()==='alice').length,1);const target={players:[]};registerSelectedPlayers(target,{getAll:()=>['Alice'],get:()=> 'Bob\\nAlice'});assert.equal(target.players[0].entries.length,0);assert.equal(target.players[0].chips,0);editBlindStructure('turbo',true);assert.equal(view,'structure-detail');assert(blindDetail().includes('Duration (minutes)'));assert(roomOverview().includes('Upcoming tournaments'));
 const profile=playerProfiles().find(p=>p.name==='Alice');editPlayerProfile(profile.id);submit({get:k=>({name:'Alicia',style:'Tight',description:'Patient player',achievements:'Final table'})[k]});assert.equal(profile.name,'Alicia');rememberPlayer('Alice');assert(!db.playerNames.includes('Alice'));assert(playersDirectory().includes('Patient player'));assert.equal(liveTournamentDefaults.length,3);assert(liveTemplateView().includes('Clone & customize'));
@@ -39,7 +39,7 @@ const pve={...first,id:'pve',name:'PVE',running:true,startedAt:Date.now(),ends:D
   players:Array.from({length:16},(_,i)=>({id:'seat'+i,name:'Player '+i,entries:[purchase(first,'buyin',true)],chips:first.stack,out:false}))};
 db.tournaments.push(pve);db.selected=pve.id;
 const deadline=pve.ends;
-action('draw-tables');submit();save();
+action('draw-tables');$('#draw-count').onchange({target:{value:'2'}});submit();save();
 assert.equal(tableNumbers(pve,1).live.length,8);assert.equal(tableNumbers(pve,2).live.length,8);
 const p1=tableNumbers(pve,1).live[0];p1.out=true;p1.chips=0;
 registerSelectedPlayers(pve,{get:()=>'',getAll:()=>['Late']});save();
@@ -96,4 +96,31 @@ clock.players[3].out=false;save();assert.equal(clock.remaining,720);
 document.querySelector('#refresh-source').value='standard';action('refresh-blinds');submit({get:()=>'standard'});save();assert.equal(clock.timing,null);assert.equal(clock.remaining,1200);
 values.structureId=faster.id;createLiveTournament();submit({get:k=>values[k]});save();
 assert.equal(current().remaining,900);assert.equal(current().timing[2],10);
-`,c);console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
+
+for(const preset of [[25,20,15],[15,12,10]]){
+  const template=BlindLibrary.save({name:'Timing test',levels:BlindLibrary.get('standard').levels,timing:preset});
+  values.structureId=template.id;values.tableCount='3';
+  createLiveTournament();submit({get:k=>values[k],getAll:()=>Array.from({length:17},(_,i)=>'Test player '+i)});
+  const event=current();assert.equal(event.tableCount,3);
+  for(const p of event.players)p.entries=[purchase(event,'buyin')];
+  save();action('toggle');
+  const cutoff=event.ends;
+  for(const n of [1,2,3]){
+    action('draw-tables');$('#draw-count').onchange({target:{value:String(n)}});$('#shuffle-tables').onclick();submit();save();
+    const counts=tableIds(n).map(i=>tableNumbers(event,i).live.length);
+    assert.equal(counts.reduce((a,b)=>a+b),17);
+    assert(Math.max(...counts)-Math.min(...counts)<=1);assert.equal(event.ends,cutoff);
+    if(preset[0]===25)results.push('Draw '+n+' -> '+counts.join('/'));
+  }
+  assert(tableSummary(event).includes('Table 3'));assert(tvLeaderboard(event).includes('T3 ·'));
+  assert.equal(selectedTable(event,{get:()=>3}),3);
+  event.ends-=120000;
+  for(let n=17;n>=2;n--){
+    if(n<17){event.players[n].out=true;save()}
+    const expected=preset[n>6?0:n>3?1:2];
+    assert.equal(event.minutes,expected);assert.equal(event.levels[0].seconds,expected*60);
+    assert.equal(remaining(event),(expected-2)*60);assert(event.running);
+    if([7,6,4,3].includes(n))results.push(preset.join('/')+' · '+n+' active · '+event.minutes+' min · '+time(remaining(event))+' remaining');
+  }
+}
+`,c);console.log(c.results.join('\n'));console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
