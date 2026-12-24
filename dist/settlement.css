@@ -1,0 +1,23 @@
+dialog.settlement{width:min(96vw,1580px);max-width:none;max-height:92dvh;overflow:auto}
+dialog.settlement:has(form){max-width:620px}
+.settlement h3,.settlement p{margin:18px 0 10px}
+.settle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin:15px 0}
+.settle-grid>div{background:#20332b;border:1px solid #405448;border-radius:14px;padding:14px;overflow-wrap:anywhere}
+.settle-grid strong{display:block;color:var(--green);font-size:1.25rem}
+.settlement .warn{color:#ffcc8c}
+.settlement .tablewrap{overflow:auto;margin-top:16px}
+.settlement :is(td,th){padding:12px 9px;font-size:14px;text-align:right;white-space:nowrap}
+.settlement :is(td,th):first-child{text-align:left;position:sticky;left:0;background:#152120}
+.settlement td:last-child,.settlement tfoot{font-weight:700;color:var(--green)}
+@media print{
+ @page{size:landscape;margin:8mm}
+ body:has(.settlement[open])>*:not(.settlement),.settlement button{display:none!important}
+ dialog.settlement[open]{position:static;width:100%;max-height:none;overflow:visible;padding:0;border:0}
+ .settlement::backdrop{background:none;backdrop-filter:none}
+ .settlement,.settlement *{color:black!important;background:white!important}
+ .settlement .tablewrap{overflow:visible}
+ .settlement table{width:100%;min-width:0}
+ .settlement :is(td,th){position:static!important;font-size:8pt;padding:4px 2px;white-space:normal;overflow-wrap:anywhere}
+ .settlement tr{break-inside:avoid}
+ .settle-grid{grid-template-columns:repeat(4,1fr)}
+}

@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const calculate=require('../dist/settlement');
+const t={buy:100,stack:20000,players:[[1,1,95000],[0,1,57000],[0,0,38000],[1,0,0],[0,0,0],[0,0,0]].map(([rebuy,addon,chips],i)=>{
+  const entries=[{kind:'buyin',buy:100,chips:20000}];
+  if(rebuy)entries.push({kind:'rebuy',buy:100,chips:20000});
+  if(addon)entries.push({kind:'addon',buy:50,chips:15000});
+  return {id:String(i),entries,chips,out:!chips};
+})};
+const places=['0','1','2'];
+const d=calculate(t,places);
+assert(d.valid);assert(!calculate(t,['0','0','1']).valid);
+assert.equal(d.pool,90000);assert.equal(d.sum('bought'),190000);assert.equal(d.sum('delta'),0);
+assert.deepEqual(d.rows.map(r=>r.due),[20000,12000,8000,-20000,-10000,-10000]);
+assert.equal(d.receive,40000);assert.equal(d.collect,40000);
+t.players[0].entries[0].paid=true;t.players[0].entries[0].fee=10;
+const partial=calculate(t,places);
+assert.equal(partial.rows[0].due,30000);assert.equal(partial.rows[0].net,19000);
+for(const p of t.players)for(const e of p.entries)e.paid=true;
+const paid=calculate(t,places);
+assert.equal(paid.receive,90000);assert.equal(paid.collect,0);
+assert.equal(paid.sum('paid'),paid.receive+paid.sum('fees'));
+assert.equal(calculate({...t,players:t.players.slice(0,2)},places.slice(0,2)).unallocated,8000);
+console.log('Settlement calculations passed');
