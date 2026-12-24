@@ -315,3 +315,8 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .playerspanel select.seat-choice{display:block;width:120px;min-height:36px;margin-top:8px;padding:5px;font-size:16px}
 
 .playerspanel select[data-roster-status]{width:155px}.playerspanel [data-remove-registration]{color:#ffb5a8}
+
+@media(max-width:999px){
+  .sidebar .sidebottom{display:flex;justify-content:flex-end;margin-top:0}
+  .sidebar .sidebottom>div{display:none}
+}

@@ -57,3 +57,29 @@ Study Poker → Poker Terminology contains 206 original teaching entries in 14 c
 Each category quiz contains six choice questions, one four-pair matching exercise, and one ordering exercise. Scores use 11 possible points; matching earns partial credit and ordering earns one point for the full correct sequence. Drag/drop has tap matching and up/down ordering alternatives. Draft answers, lesson progress, bookmarks and the last 40 results are saved per demo user in browser localStorage. Reset starts a fresh quiz without deleting completed history.
 
 Run `node tests/terminology.cjs` for content completeness, quiz generation, scoring, resume, reset and saved-data validation checks.
+
+## Playwright login smoke tests
+
+Use Node.js 22, Python 3 and Google Chrome. From the repository root run:
+
+```sh
+npm ci
+npm run test:smoke
+npm run test:report
+```
+
+Playwright starts a local server for dist on 127.0.0.1:4471 and closes it after
+the run. Leave this port free. Each case uses a clean browser context. The
+mobile project emulates a phone viewport and touch input in Chrome.
+For bundled Chromium, run `npx playwright install chromium` and then
+`PW_CHANNEL=chromium npm run test:smoke`.
+
+Run only login checks with `npm run test:login`, or select a project with
+`npm run test:login -- --project=mobile`. The HTML report is in
+playwright-report/index.html. Failed tests retain a screenshot and trace in
+test-results. Both directories are ignored by Git.
+
+Add page objects in tests/e2e/pages and register shared setup in
+tests/e2e/fixtures.js. Import test and expect from that fixture in each
+new spec. Tag smoke cases with @smoke. The current suite targets only
+the local demo sign-in and session lifecycle.
