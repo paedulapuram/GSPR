@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GSPR · Test status</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#152c32;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:30px 22px 60px}header,nav,.tools,.hero,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{font-size:21px;font-weight:850;letter-spacing:1px}.logo i{background:#073e38;color:#a2fadc;padding:5px 12px;border-radius:12px;font-style:normal}
+button,select,input{font:inherit;font-size:14px;font-weight:550;border:1px solid #d4e1df;background:white;color:inherit;border-radius:10px;padding:10px 15px;max-width:100%}button,select,summary{cursor:pointer}button:hover,button[aria-pressed=true]{border-color:#0d8070;box-shadow:0 0 0 2px #0d807028}button.primary{background:#104d45;color:white}
+.hero{background:radial-gradient(ellipse at top right,#16665a,transparent 65%),#092b31;color:white;border-radius:24px;padding:32px 42px;margin:26px 0 16px}.hero small{color:#a0d7cb;letter-spacing:2px;font-weight:650}.hero p{color:#c0dcd8;margin:6px 0}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-1.4px;margin:10px 0}
+.ring{width:146px;height:146px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#85f0c6 @@rate@@%,#ffffff26 0)}.ring div{width:128px;height:128px;border-radius:50%;background:#103c3b;display:grid;place-content:center;text-align:center;font-size:12px;color:#beeee0}.ring b{font-size:34px;color:white}
+nav{display:grid;grid-template-columns:repeat(4,1fr)}.card{text-align:left;border-radius:16px;padding:16px 22px}.card b{display:block;font-size:30px;color:#142e33}.Passed{color:#057256;--bg:#ddf8ed}.Failed{color:#b72a44;--bg:#ffe9ef}.Flaky{color:#986008;--bg:#fff3cf}.Skipped{color:#576577;--bg:#edf1f7}
+section{background:white;border:1px solid #dce7e4;border-radius:18px;margin-top:24px;overflow:hidden}.tools{padding:22px}h2{font-size:20px;margin:0}small,footer{color:#5a706f}summary{display:grid;grid-template-columns:70px 1fr 15% 12% 100px;align-items:center;gap:10px;padding:18px 22px;border-top:1px solid #e6eceb}summary:hover,details[open]{background:#f6faf9}summary strong:before{content:'›  ';color:#147967}details[open] strong:before{content:'⌄  '}.badge{background:var(--bg);border-radius:20px;font-weight:700;text-align:center;padding:5px;font-size:13px}article{padding:0 24px 20px 102px}footer{margin-top:18px;font-size:13px}#notice{padding:12px;overflow-wrap:anywhere}
+@media(max-width:700px){nav{grid-template-columns:1fr 1fr}.hero{padding:22px}.ring{width:108px;height:108px}.ring div{width:94px;height:94px}.ring b{font-size:24px}summary{grid-template-columns:1fr 1fr 1fr;padding:14px}summary strong{grid-column:2/4}article{padding:12px}.actions{gap:6px}main{padding:18px 12px}}
+@media print{.actions,#notice,footer{display:none}body{background:white}.hero{print-color-adjust:exact}details{break-inside:avoid}}
+</style>
+<main><header><div class="logo"><i>♠</i> GSPR</div><div class="actions"><button id="copy">Copy summary</button><button id="print">Print / PDF</button><button class="primary" id="download">Save HTML ↓</button></div></header>
+<div id="notice" role="status" hidden></div>
+<div class="hero"><div><small>PLAYWRIGHT &nbsp; / &nbsp; TEST STATUS</small><h1>@@label@@</h1><p>@@passed@@ of @@total@@ passed &nbsp; · &nbsp; @@elapsed@@ &nbsp; · &nbsp; Local @@channel@@</p><p>@@stamp@@</p></div><div class="ring"><div><b>@@rate@@%</b>PASS RATE</div></div></div>
+<nav aria-label="Filter by result">@@cards@@</nav>
+<section><div class="tools"><div><h2>Test cases</h2><small id="count">@@total@@ results</small></div><div class="actions"><input type="search" id="search" aria-label="Search cases" placeholder="Search cases or ID"><select id="device" aria-label="Device"><option value="">All devices</option><option>Desktop</option><option>Mobile</option></select><button id="reset">Reset</button></div></div>
+@@tests@@</section><footer>Choose a status to filter. Select a test for details. Share the HTML file as an attachment to keep the interactive controls.</footer>
+</main>
+<script>
+const get=id=>document.getElementById(id), cards=[...document.querySelectorAll('[data-filter]')],rows=[...document.querySelectorAll('details')];
+let state='';
+function filter(){
+ let visible=0;
+ for(const card of cards) card.setAttribute('aria-pressed',String(card.dataset.filter===state));
+ for(const row of rows){
+ row.hidden=!!((state&&row.dataset.state!==state)||(get('device').value&&get('device').value!==row.dataset.device)||!row.textContent.toLowerCase().includes(get('search').value.trim().toLowerCase()));
+ if(!row.hidden)visible++;
+ }
+ get('count').textContent=visible+' of '+rows.length+' shown';
+}
+cards.forEach(card=>card.onclick=()=>{state=state===card.dataset.filter?'':card.dataset.filter;filter()});
+get('search').oninput=get('device').onchange=filter;
+get('reset').onclick=()=>{state='';get('device').value=get('search').value='';filter()};
+get('print').onclick=()=>window.print();
+get('copy').onclick=async()=>{
+ const message='@@summary@@';const notice=get('notice');
+ try{await navigator.clipboard.writeText(message);notice.textContent='Summary copied.'}catch{notice.textContent=message}
+ notice.hidden=false;
+};
+get('download').onclick=()=>{
+ const doc=document.documentElement.cloneNode(true);
+ doc.querySelectorAll('details').forEach(r=>{r.hidden=false;r.open=false});
+ doc.querySelectorAll('[data-filter]').forEach(c=>c.setAttribute('aria-pressed','false'));
+ doc.querySelector('#notice').hidden=true;
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob(['<!doctype html>',doc.outerHTML],{type:'text/html'}));
+ link.download='GSPR-status.html';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+};
+filter();
+</script></html>

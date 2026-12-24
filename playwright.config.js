@@ -6,7 +6,7 @@ module.exports = defineConfig({
   forbidOnly: true,
   workers: 1,
   timeout: 20000,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['./tests/reporters/status.cjs'], ['html', { open: 'never' }]],
   use: {
     baseURL,
     channel: process.env.PW_CHANNEL || 'chrome',
