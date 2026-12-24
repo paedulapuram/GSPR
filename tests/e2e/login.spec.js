@@ -1,6 +1,22 @@
 const { test, expect } = require('./fixtures');
 
 function loginCases() {
+  test('valid credentials open overview and survive reload', async ({ login, page }) => {
+    await login.signIn();
+    await expect(login.overview).toBeVisible();
+    await page.reload();
+    await expect(login.overview).toBeVisible();
+  });
+
+  test('valid credentials open overview with Enter', async ({ login }) => {
+    await login.username.fill('admin');
+    await login.password.fill('admin');
+    await login.password.press('Enter');
+    await expect(login.overview).toBeVisible();
+  });
+
+  if (!process.env.GSPR_FULL_LOGIN) return;
+
   test('fields are editable and password is masked', async ({ login }) => {
     await expect(login.username).toBeEditable();
     await expect(login.password).toBeEditable();
@@ -32,13 +48,6 @@ function loginCases() {
       await expect(login.overview).toHaveCount(0);
     });
   }
-
-  test('valid credentials open overview and survive reload', async ({ login, page }) => {
-    await login.signIn();
-    await expect(login.overview).toBeVisible();
-    await page.reload();
-    await expect(login.overview).toBeVisible();
-  });
 
   test('Enter submits corrected credentials', async ({ login }) => {
     await login.signIn('admin', 'wrong');

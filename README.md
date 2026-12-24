@@ -82,3 +82,5 @@ Add page objects in tests/e2e/pages and register shared setup in
 tests/e2e/fixtures.js. Import test and expect from that fixture in each
 new spec. Tag smoke cases with @smoke. The current suite targets only
 the local demo sign-in and session lifecycle.
+
+Default login smoke runs cover successful sign-in by button and Enter only. Run `npm run test:login:full` explicitly for validation, invalid credentials and sign-out checks.
