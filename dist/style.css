@@ -320,3 +320,10 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
   .sidebar .sidebottom{display:flex;justify-content:flex-end;margin-top:0}
   .sidebar .sidebottom>div{display:none}
 }
+
+.tv .heading:has(.event-countdown){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1vw}
+.tv .heading:has(.event-countdown) h1{overflow-wrap:anywhere}
+.tv .heading .event-countdown{display:grid;justify-items:end;gap:.3vh;line-height:1.12;background:#17281e;border:1px solid #39543f;border-radius:12px;padding:.55vh 1.2vw;min-height:0}
+.event-countdown span{font-size:clamp(11px,min(1.65vh,1.3vw),24px);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.event-countdown strong{font-size:clamp(16px,min(3.5vh,2.65vw),54px);color:var(--green);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.tv .heading:has(.event-countdown){grid-template-columns:1fr}.tv .heading .event-countdown{justify-self:end}}

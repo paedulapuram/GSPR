@@ -123,4 +123,12 @@ for(const preset of [[25,20,15],[15,12,10]]){
     if([7,6,4,3].includes(n))results.push(preset.join('/')+' · '+n+' active · '+event.minutes+' min · '+time(remaining(event))+' remaining');
   }
 }
+
+const scheduled={date:'2026-12-24',startTime:'19:00',level:0,remaining:600,levels:[{seconds:600},{break:true,seconds:120},{seconds:300}]};
+const beforeStart=Date.parse('2026-12-24T18:55:00');
+assert.equal(tournamentCountdown(scheduled,beforeStart)[1],'00:05:00');
+assert.equal(tournamentCountdown(scheduled,beforeStart+300000)[1],'Ready to start');
+assert.equal(tournamentCountdown({...scheduled,startTime:''})[1],'Set start time');
+assert.equal(tournamentCountdown({...scheduled,startedAt:1,remaining:60})[1],'00:08:00');
+assert.equal(tournamentCountdown({...scheduled,completedAt:1})[1],'Finished');
 `,c);console.log(c.results.join('\n'));console.log('PASS: default templates, independent live tournaments, structure snapshot isolation, start/pause/level advance, delete recovery, and validation.');
