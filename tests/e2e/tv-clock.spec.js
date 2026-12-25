@@ -38,3 +38,32 @@ test('TV countdown and level labels', async ({page})=>{
     expect(stacks.y+stacks.height).toBeLessThanOrEqual(height);
   }
 });
+test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
+  await page.goto('/');
+  await page.evaluate(()=>{
+    sessionStorage.setItem('gspr.admin','yes');
+    const t={id:'tv',name:'Friday tournament',venue:'Room',date:'2026-12-25',tableCount:1,buy:100,fee:0,stack:20000,minutes:25,every:6,breakmin:10,
+      levels:structure(25,6,10),level:0,remaining:1500,running:false,
+      players:['Chandu','Kishore','Manish','Alex','Vipin','Prem','Rahul','Prashu','AG'].map((name,i)=>({
+        id:name,name,table:1,seatNo:i+1,chips:i?20000:55000,entries:(i?['buyin']:['buyin','rebuy','addon']).map(kind=>({kind,buy:kind==='addon'?50:100,fee:0,chips:kind==='addon'?15000:20000}))
+      }))};
+    localStorage.setItem('gspr.room.v1',JSON.stringify({tournaments:[t],selected:t.id}));
+  });
+  await page.reload();
+  await page.click('[data-open-live]');
+  await page.evaluate(()=>action('tv'));
+  await page.evaluate(()=>document.fonts.ready);
+  for(const [width,height] of [[1280,720],[1920,1080],[1440,900]]){
+    await page.setViewportSize({width,height});
+    const issues=await page.locator('.air-scroll').evaluate(box=>[box,...box.querySelectorAll('td,th,td small,td span')].filter(c=>c.scrollWidth>c.clientWidth+1||c.scrollHeight>c.clientHeight+1).map(c=>[c.tagName,c.textContent.slice(0,20),c.scrollHeight,c.clientHeight,c.scrollWidth,c.clientWidth]));
+    expect(issues).toEqual([]);
+  }
+  await expect(page.locator('.air-scroll tbody tr').first()).toContainText('2 buy-ins · 1 add-on');
+  await page.click('[data-action=live-entry]');
+  await expect(page.locator('#entry-review')).toContainText('$250');
+  await expect(page.locator('#entry-review')).toContainText('75,000 chips');
+  await page.selectOption('#modal [name=player]','Kishore');
+  await expect(page.locator('#entry-review')).toContainText('$100');
+  await page.click('#modal .primary');
+  await expect(page.locator('.air-scroll tbody tr').filter({hasText:'Kishore'})).toContainText('2 buy-ins · 0 add-ons');
+});

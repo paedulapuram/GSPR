@@ -497,7 +497,7 @@ function nextBlindDetails(t){
 function clockStacks(t,s){
   const level=t.levels[t.level],blindLevel=level.break?t.levels.slice(t.level+1).find(l=>!l.break):level;
   const bb=blindLevel?.bb;
-  return `<section class="clock-stacks" aria-label="Player stack statistics"><div class="clock-stack-grid">${[['Average stack',s.avg],['Highest stack',s.high],['Smallest stack',s.low]].map(([label,value])=>`<div class="clock-stack"><span>${label}</span><strong>${fmt(value)} <small>(${bb?(value/bb).toFixed(1)+' BB':'— BB'})</small></strong></div>`).join('')}</div><p class="stack-context">${level.break&&bb?'BB values use '+esc(blindLevel.name)+' · '+fmt(bb)+' big blind.':bb?'Current big blind: '+fmt(bb)+'.':''} High / low: latest entered counts.</p></section>`;
+  return `<section class="clock-stacks" aria-label="Player stack statistics"><div class="clock-stack-grid">${[['Average stack',s.avg],['Highest stack',s.high],['Smallest stack',s.low]].map(([label,value])=>`<div class="clock-stack"><span>${label}</span><strong>${fmt(value)} <small>(${bb?(value/bb).toFixed(1)+' BB':'— BB'})</small></strong></div>`).join('')}</div><p class="stack-context">${level.break&&bb?'BB values use '+esc(blindLevel.name)+' · '+fmt(bb)+' big blind.':bb?'Current big blind: '+fmt(bb)+'.':''} Average is live. High and low are last recorded stacks and may have changed.</p></section>`;
 }
 // One tournament clock and ledger. Seating only changes the player grouping.
 function tableIds(count){return [1,2,3].slice(0,count)}
@@ -896,6 +896,13 @@ function tableCaption(t){
   if(t.tableCount>1)return tableIds(t.tableCount).map(n=>'T'+n+' · '+tableNumbers(t,n).live.length).join(' / ');
   return t.tableCount===1?singleLabel(t):t.players.length+' players';
 }
+function entryTotals(p){
+ const addons=p.entries.filter(e=>e.kind==='addon').length;
+ const buys=p.entries.length-addons;
+ const rebuys=p.entries.filter(e=>e.kind==='rebuy').length;
+ const total=p.entries.reduce((sum,e)=>sum+e.buy+(e.fee||0),0);
+ return {buys,rebuys,addons,total};
+}
 function tvLeaderboard(t){
  const l=t.levels[t.level],bb=(l.break?t.levels.slice(t.level+1).find(x=>!x.break):l)?.bb;
  const status=p=>!p.entries.length?'Waiting':p.out?'Eliminated':'Playing';
@@ -905,13 +912,15 @@ function tvLeaderboard(t){
  return `<section class="panel air-board"><div class="panelhead row between"><h2>Leaderboard</h2><small>${tableCaption(t)}</small></div><div class="air-scroll" data-count="${rows.length}" tabindex="0" aria-label="Player leaderboard"><table><thead><tr><th scope="col">Rank</th><th scope="col"><span class="air-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>Player</span></th><th scope="col"><span class="air-label"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="9" ry="3.5"/><path d="M3 6v12c0 4.7 18 4.7 18 0V6M3 10c0 4.7 18 4.7 18 0M3 14c0 4.7 18 4.7 18 0M8 9.2v3.6m8.2.1v4M8 17v3.5"/></svg>Stack</span></th><th scope="col">BB</th><th scope="col">Status</th></tr></thead><tbody>${rows.map((p,i)=>{
  const active=group(p)===0, chips=active?p.chips:0;
  if(active && (!i || chips!==rows[i-1].chips))place=i+1;
- return `<tr><td class="air-rank">${active?place:'—'}</td><td title="${esc(p.name)}">${t.tableCount&&!p.out?'T'+p.table+' · S'+p.seatNo+' · ':''}${esc(p.name)}</td><td>${fmt(chips)}</td><td>${bb?(chips/bb).toFixed(1):'—'}</td><td class="air-${status(p)}">${status(p)}</td></tr>`}).join('')||'<tr><td colspan="5">No players registered</td></tr>'}</tbody></table></div></section>`;
+ const {buys,addons}=entryTotals(p);
+ const seat=t.tableCount&&!p.out&&p.seatNo?'<small>Table '+p.table+' · Seat '+p.seatNo+'</small>':'';
+ return `<tr><td class="air-rank">${active?place:'—'}</td><td class="air-player"><span>${esc(p.name)}</span>${seat}</td><td>${fmt(chips)}</td><td>${bb?(chips/bb).toFixed(1):'—'}</td><td class="air-${status(p)}">${status(p)}<small>${buys} buy-in${buys===1?'':'s'} · ${addons} add-on${addons===1?'':'s'}</small></td></tr>`}).join('')||'<tr><td colspan="5">No players registered</td></tr>'}</tbody></table></div></section>`;
 }
 let boardFrame;
 function scrollStandings(){
  if(boardFrame)cancelAnimationFrame(boardFrame);
  const box=$('.air-scroll');
- if(!box||Number(box.dataset.count)<=9)return;
+ if(!box)return;
  let last=0,until=performance.now()+3000,atEnd=false;
  const hold=()=>{until=performance.now()+5000;atEnd=false};
  for(const type of ['wheel','pointerdown','touchmove','keydown'])box.addEventListener(type,hold,{passive:true});
@@ -938,11 +947,29 @@ function liveEntry(t){
  const closed=rebuyClosed(t);
  const available=t.players.filter(p=>!closed||!p.entries.some(e=>e.kind==='buyin'));
  if(!available.length)return toast('Rebuys closed after level '+t.rebuyThrough);
- modal('Buy-in or rebuy',`<p class="muted">${closed?'Rebuys closed. Only initial buy-ins are shown.':t.rebuyThrough?'Rebuys through level '+t.rebuyThrough:'Choose a player to add chips.'}</p><label>Player<select name="player">${available.map(p=>{const e=purchase(t,p.entries.some(x=>x.kind==='buyin')?'rebuy':'buyin');return `<option value="${esc(p.id)}">${esc(p.name)} · ${e.kind==='buyin'?'Buy-in':'Rebuy'} · ${money(e.buy+e.fee)} · +${fmt(e.chips)} chips</option>`}).join('')}</select></label><label class="choice"><input type="checkbox" name="paid"> Payment received</label>`,d=>{
+ modal('Buy-in or rebuy',`<p class="muted">${closed?'Rebuys closed. Only initial buy-ins are shown.':t.rebuyThrough?'Rebuys through level '+t.rebuyThrough:'Choose a player to add chips.'}</p><label>Player<select name="player">${available.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label><div id="entry-review" aria-live="polite"></div><label class="choice"><input type="checkbox" name="paid"> Payment received</label>`,d=>{
  if(current()!==t||tournamentStatus(t)==='past')return;
  const p=t.players.find(x=>x.id===d.get('player'));if(!p)return false;
  return quickPurchase(p.id,p.entries.some(x=>x.kind==='buyin')?'plus':'buyin',!!d.get('paid'));
  },'Add chips');
+ const picker=$('#modal [name=player]');
+ function review(){
+   const p=available[picker.selectedIndex];
+   const {buys,rebuys,addons,total}=entryTotals(p);
+   const rebuy=p.entries.some(e=>e.kind==='buyin');
+   const e=purchase(t,rebuy?'rebuy':'buyin');
+   const cost=e.buy+e.fee;
+   $('#entry-review').innerHTML=`
+     <strong>${esc(p.name)} · ${fmt(p.chips)} chips</strong>
+     <div>Buy-ins including rebuys <b>${buys}</b></div>
+     <div>Rebuys <b>${rebuys}</b></div>
+     <div>Add-ons <b>${addons} / 1</b></div>
+     <div>Total so far including fees <b>${money(total)}</b></div>
+     <strong>${rebuy?'Rebuy':'Buy-in'} · ${money(cost)} · +${fmt(e.chips)} chips</strong>
+     <div>After purchase <b>${money(total+cost)} · ${fmt((p.out?0:p.chips)+e.chips)} chips</b></div>`;
+ }
+ picker.onchange=()=>{$('#modal [name=paid]').checked=false;review()};
+ review();
 }
 function tournament(t){const s=stats(t);return `${!tv&&tournamentStatus(t)==='past'?'<section class="panel manager-card row between"><strong>Completed · Past tournaments</strong><button class="primary" data-action="settlement">Open settlement</button></section>':''}<div class="metrics"><div class="metric"><span class="icon">♧</span><small>Players in play / registered</small><div class="number">${s.active.length}<span class="muted" style="font-size:18px"> / ${t.players.length}</span></div><small>${t.players.length} registered · ${s.entries} entries · ${s.addons} add-ons</small></div><div class="metric"><span class="icon">◈</span><small>Prize pool</small><div class="number">${money(s.pool)}</div><small>${money(t.buy)} per buy-in · fees excluded</small></div><div class="metric"><span class="icon">◷</span><small id="breaklabel">Next break in</small><div class="number" id="breaktime">—</div><small id="breakcaption">${t.breakmin}-minute break</small></div></div>${view==='tournament-structure'&&!tv?structureTable(t):(view==='players'||view==='event')&&!tv?`<div class="panel manager-card row between"><div><strong>${esc(t.levels[t.level].name)} · <span id="timer">${time(remaining(t))}</span></strong><p class="muted">${esc(t.structureName||'Custom blind structure')}${t.timing?' · Auto · '+t.appliedMinutes+' min':''}</p></div><div class="row"><button data-action="toggle">${t.running?'Ⅱ Pause clock':'▶ Start clock'}</button><button data-action="next" ${t.level>=t.levels.length-1?"disabled":""}>Next / skip level</button><button data-action="edit-level">Edit clock & voice</button><button class="primary" data-action="timer">◷ Timer</button></div></div>${players(t,true)}${leaderboard(t)}`:`<div class="grid"><section class="panel clockpanel"><div class="row between clocktop"><span class="pill" id="runstatus">${t.running?'● LIVE':'PAUSED'}</span><span class="eyebrow">${t.levels[t.level].name} <span class="muted">/ ${t.levels.filter(l=>!l.break).length} levels</span></span><small id="wallclock"></small></div><div class="blinds"><div><div class="eyebrow">SMALL / BIG BLIND</div><div class="number">${t.levels[t.level].break?'—':fmt(t.levels[t.level].sb)+' / '+fmt(t.levels[t.level].bb)}</div></div><div><div class="eyebrow">BIG BLIND ANTE</div><div class="number">${t.levels[t.level].break?'—':fmt(t.levels[t.level].ante)}</div></div></div><div class="timer" id="timer">${time(remaining(t))}</div><div class="eyebrow">${t.levels[t.level].break?'BREAK TIME REMAINING':'TIME REMAINING'}</div>${nextBlindDetails(t)}<div class="progress"><div id="progress"></div></div>${clockStacks(t,s)}<div class="clockcontrols"><button class="primary" data-action="toggle">${t.running?'Ⅱ Pause clock':'▶ Start clock'}</button><button data-action="next" ${t.level>=t.levels.length-1?'disabled':''}>Next level</button><button data-action="edit-level">Edit clock & voice</button></div></section><div class="rightcol"><section class="panel"><div class="panelhead row between"><h2>In the money</h2><span style="color:#e8c58a">♜</span></div>${[.5,.3,.2].map((pct,i)=>`<div class="payout"><span class="place ${i===0?'gold':''}">${i+1}</span><div>${['1st place','2nd place','3rd place'][i]}<br><small>${pct*100}% of prize pool</small></div><div class="amount">${money(i===0?Math.round(s.pool*50)/100:i===1?Math.round(s.pool*30)/100:s.pool-Math.round(s.pool*50)/100-Math.round(s.pool*30)/100)}</div></div>`).join('')}<div class="note">Fixed payouts · 50 / 30 / 20<br>Prize allocation, not an ICM equity calculation.</div></section>${tv?tvLeaderboard(t):''}</div></div>${timerMode&&!tv?tableSummary(t):tv?'':players(t,false)}${leaderboard(t)}`}`}
 function canRemoveRegistration(t){
