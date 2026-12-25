@@ -333,3 +333,34 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .tv .metric #breaktime{font-size:min(4vh,19cqw)}
 
 .seat-tag{display:inline-block;color:var(--green);background:#243b2c;border-radius:6px;padding:2px 7px;font-size:.9rem;font-weight:650;white-space:nowrap}
+
+.lock-editor{padding:14px;border:1px solid #365048;border-radius:12px;display:grid;gap:12px;background:#101c19}
+#modal .lock-pair{display:grid;grid-template-columns:1.5fr 1fr;gap:12px}
+.lock-editor label,.lock-editor select,.lock-editor input{min-width:0}
+.lock-editor #locked-list{display:grid;gap:8px;color:var(--green);overflow-wrap:anywhere}
+.lock-editor #locked-list:empty,.draw-warning:empty{display:none}
+.lock-editor #lock-add{color:var(--green)}
+.draw-warning{color:#ffc18d}
+#modal:has(.lock-editor){width:min(96vw,820px);max-width:96vw}
+#modal:has(.lock-editor) .row{flex-wrap:wrap}
+
+#modal:has(#move-person) select,#modal .lock-pair label,#modal .lock-pair input{min-width:0;max-width:100%}
+#modal:has(#move-person) label{min-width:0}
+#modal #seat-note{color:var(--green);overflow-wrap:anywhere}
+.playerspanel button[data-lock-seat]{color:var(--green)}
+@media(max-width:760px){
+  .seating .row,.manager-card .row,.row.manager-card{flex-wrap:wrap;min-width:0;max-width:100%}
+  .seating .row>*{max-width:100%}
+  .seating .row button{font-size:15px;padding:9px 11px}
+  .seating .row h2{font-size:20px}
+  #modal form{grid-template-columns:minmax(0,1fr)}
+  #modal:has(#move-person) form,#modal:has(.lock-editor) form{gap:12px}
+  #modal:has(#move-person) h2,#modal:has(.lock-editor) h2{font-size:21px}
+  #modal:has(#move-person) .actions{margin-top:0}
+  #modal:has(#move-person) .choice{display:flex;align-items:center;font-size:16px}
+  #modal:has(#move-person) .choice input{flex:none;width:21px}
+  #modal:has(.lock-editor) .seat-stats{max-height:32dvh;overflow:auto}
+  #modal:has(.lock-editor) .lock-editor{gap:8px}
+  #modal:has(.lock-editor) #locked-list{max-height:18dvh;overflow:auto}
+  #modal:has(.lock-editor) #locked-list:empty{display:none}
+}

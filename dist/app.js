@@ -145,8 +145,9 @@ function overviewCard(t,index){
     <div class="event-detail" data-level="${t.level}">${live?eventClock(t,remaining(t)):past?eventResults(t,result,s):registrationCard(t)}</div>
     <div class="event-actions"><button data-open-live="${id}" data-destination="event">Open tournament</button>
     ${past?`<button class="primary" data-settle="${id}">Settlement</button>`:quick('toggle',live?t.running?'Pause':'Resume':'Start tournament',true)}</div>
-    <div class="card-shortcuts">${past?(result?.valid?quick('pdf','Print / PDF')+quick('payment','Payment status'):''):quick('tv','TV view')+quick('select-players','Register players')+quick('draw-tables','Draw tables')}</div>
+    <div class="card-shortcuts">${past?(result?.valid?quick('pdf','Print / PDF')+quick('payment','Payment status'):''):quick('tv','TV view')+quick('select-players','Register players')+quick('draw-tables','Draw tables')+quick('move-player','Move player')}</div>
     <details class="card-menu"><summary>More actions</summary><div class="event-tools">
+    ${live?(t.level+1<t.levels.length?quick('next','Next / skip level'):'')+quick('finish','Finish tournament'):''}
     <button data-edit-live="${id}">Edit tournament</button><button data-duplicate-live="${id}">Duplicate &amp; save</button>
     ${!past?`<button data-settle="${id}">Settlement</button>`:''}
     <button data-delete-live="${id}">Delete</button></div></details>
@@ -515,7 +516,7 @@ function assignTables(t){
   const used=new Map(ids.map(n=>[n,new Set()]));
   const waiting=[];
   for(const p of t.players){
-    if(p.out){delete p.seatNo;continue}
+    if(p.out){delete p.seatNo;delete p.seatLocked;continue}
     const occupied=used.get(p.table);
     if(Number.isInteger(p.seatNo)&&p.seatNo>0&&!occupied.has(p.seatNo))occupied.add(p.seatNo);
     else waiting.push(p);
@@ -528,19 +529,38 @@ function assignTables(t){
     occupied.add(seat);
   }
 }
-function drawTables(t,count=t.tableCount||2){
-  const assignments=new Map();
-  function shuffle(players){
-    for(let i=players.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [players[i],players[j]]=[players[j],players[i]];
-    }
-    return players;
-  }
+function drawTables(t,count=t.tableCount||2,locks){
   const eligible=t.players.filter(p=>!p.out);
-  const ordered=shuffle(eligible.filter(p=>p.entries.length)).concat(shuffle(eligible.filter(p=>!p.entries.length)));
-  const offset=Math.floor(Math.random()*count);
-  ordered.forEach((p,i)=>assignments.set(p.id,{table:1+(i+offset)%count,seatNo:1+Math.floor(i/count)}));
+  const assignments=new Map(),tables=tableIds(count);
+  const occupied=new Map(tables.map(n=>[n,new Set()]));
+  const playing=new Map(tables.map(n=>[n,0]));
+  function reserve(p,table,seatNo){
+    if(!occupied.has(table))throw Error('Unlock or move '+p.name+' before removing Table '+table+'.');
+    if(!Number.isSafeInteger(seatNo)||seatNo<1)throw Error('Enter a positive whole seat number.');
+    if(occupied.get(table).has(seatNo))throw Error('Table '+table+' · Seat '+seatNo+' is already locked.');
+    occupied.get(table).add(seatNo);
+    if(p.entries.length)playing.set(table,playing.get(table)+1);
+    assignments.set(p.id,{table,seatNo});
+  }
+  for(const p of eligible){
+    const lock=locks?locks.get(p.id):p.seatLocked&&p;
+    if(lock)reserve(p,lock.table,lock.seatNo);
+  }
+  const free=eligible.filter(p=>!assignments.has(p.id));
+  for(let i=free.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [free[i],free[j]]=[free[j],free[i]];
+  }
+  // Seat paid players first, then fill remaining seats with waiting registrations.
+  for(const p of free.sort((a,b)=>Number(!!b.entries.length)-Number(!!a.entries.length))){
+    const score=n=>(p.entries.length?playing.get(n)*(eligible.length+1):0)+occupied.get(n).size;
+    const minimum=Math.min(...tables.map(score));
+    const choices=tables.filter(n=>score(n)===minimum);
+    const table=choices[Math.floor(Math.random()*choices.length)];
+    let seat=1;
+    while(occupied.get(table).has(seat))seat++;
+    reserve(p,table,seat);
+  }
   return assignments;
 }
 function tableNumbers(t,n){
@@ -555,13 +575,13 @@ function tableSummary(t){
   const multi=t.tableCount>1;
   const groups=multi?[...tableIds(t.tableCount),0]:[0];
   return `<section class="panel seating"><div class="row between"><h2>${multi?'Table assignments':singleLabel(t)}</h2>
-  <div class="row"><button data-action="draw-tables">Draw tables</button>
-  ${multi?'<button class="primary" data-action="merge-tables">Combine to final table</button>':''}</div></div>
+  <div class="row">${t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}
+  ${multi&&!t.completedAt?'<button class="primary" data-action="merge-tables">Combine to final table</button>':''}</div></div>
   <div class="seat-stats">${groups.map(n=>{
     const s=tableNumbers(t,n);
     return `<div><strong>${n?'Table '+n:multi?'Combined':singleLabel(t)}</strong>
     <p>${s.live.length} playing · ${s.waiting} waiting</p>
-    <b>${fmt(s.chips)} chips</b><br><small>Avg ${fmt(s.avg)} · High ${fmt(s.high)}</small>${n||!multi?`<details><summary>View players</summary>${t.players.filter(p=>!p.out&&(!n||p.table===n)).sort((a,b)=>a.seatNo-b.seatNo).map(p=>`<p><b class="seat-tag">Seat ${p.seatNo}</b> ${esc(p.name)} · ${p.entries.length?fmt(p.chips):'Waiting'}</p>`).join('')}</details>`:''}</div>`;
+    <b>${fmt(s.chips)} chips</b><br><small>Avg ${fmt(s.avg)} · High ${fmt(s.high)}</small>${n||!multi?`<details><summary>View players</summary>${t.players.filter(p=>!p.out&&(!n||p.table===n)).sort((a,b)=>a.seatNo-b.seatNo).map(p=>`<p><b class="seat-tag">Seat ${p.seatNo}</b> ${esc(p.name)}${p.seatLocked?' · Locked':''} · ${p.entries.length?fmt(p.chips):'Waiting'}</p>`).join('')}</details>`:''}</div>`;
   }).join('')}</div><small class="muted">Based on recorded stacks. Update stacks after chip transfers or eliminations. Waiting players have no buy-in yet.</small></section>`;
 }
 function tablePicker(t){
@@ -573,7 +593,7 @@ function selectedTable(t,d){
 }
 function finishEvent(t){
   if(!signed||tournamentStatus(t)==='past')return;
-  modal('Finish tournament?','<p>Stop the clock and move this tournament to Past tournaments. You can review the results and select a payout method next.</p>',()=>{
+  modal('Finish tournament?','<p>Stop the clock and move this tournament to Past tournaments. You can review the results and select a payout method next.</p><label class="choice"><input type="checkbox" name="settle"> Open settlement after finishing</label>',d=>{
     const live=current();
     if(!live||live.id!==t.id){toast('Tournament changed. Reopen it first.');return}
     live.remaining=remaining(live);
@@ -584,14 +604,20 @@ function finishEvent(t){
     tv=timerMode=false;
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
     view='event';
-    toast('Tournament completed. Open Settlement to choose payouts.');
+    if(d?.get('settle'))queueMicrotask(()=>openSettlement(live));
+    else toast('Tournament completed. Open Settlement to choose payouts.');
   },'Finish tournament');
 }
 function levelDialog(t){
   if(!signed||tournamentStatus(t)==='past'||t.level+1>=t.levels.length)return;
+  sync(t);
+  if(t.level+1>=t.levels.length)return toast('No further levels.');
   const start=t.level;
+  const nextPlay=t.levels.findIndex((row,i)=>i>start&&!row.break);
+  const shortcut=t.levels[start+1].break&&nextPlay>start?'<button type="button" id="skip-break">Skip break · '+esc(t.levels[nextPlay].name)+'</button>':'';
   const targets=t.levels.map((l,i)=>i<=start?'':'<option value="'+i+'">'+esc(l.name)+(l.break?'':' · '+fmt(l.sb)+' / '+fmt(l.bb))+' · '+l.seconds/60+' min</option>').join('');
-  modal('Next level or skip ahead','<p>The current countdown and all intervening levels or breaks will be skipped.</p><label>Go to<select name="target">'+targets+'</select></label><label>Clock<select name="clock"><option value="run">Start immediately</option><option value="pause" '+(!t.running?'selected':'')+'>Keep paused</option></select></label>',d=>{
+  modal('Next level or skip ahead','<p>The current countdown and all intervening levels or breaks will be skipped.</p>'+shortcut+'<label>Go to<select name="target">'+targets+'</select></label><label>Clock<select name="clock"><option value="run">Start immediately</option><option value="pause" '+(!t.running?'selected':'')+'>Keep paused</option></select></label>',d=>{
+    sync(t);
     const n=Number(d.get('target'));
     if(current()!==t||t.level!==start||tournamentStatus(t)==='past'||!Number.isInteger(n)||n<=start||!t.levels[n]){
       toast('Clock changed. Reopen the level picker.');return;
@@ -601,74 +627,154 @@ function levelDialog(t){
     t.startedAt??=Date.now();
     t.ends=t.running?Date.now()+1000*t.remaining:null;
   },'Apply level');
+  if(shortcut)$('#skip-break').onclick=()=>{$('#modal [name=target]').value=String(nextPlay)};
+
 }
 function seatDialog(t,id){
   if(!signed||tournamentStatus(t)==='past')return;
-  const p=t.players.find(q=>q.id===id&&!q.out);
-  if(!p)return;
   const count=t.tableCount||1;
-  const other=(table,seat)=>t.players.find(q=>q!==p&&!q.out&&q.table===table&&q.seatNo===seat);
-  const notice=()=>{
-    const q=other(+$('#seat-table').value,+$('#seat-number').value);
-    $('#seat-note').textContent=q?'Occupied by '+q.name+'. Saving swaps both players.':'Assign this seat to '+p.name+'.';
-  };
-  modal('Seat for '+esc(p.name),'<label>Table<select id="seat-table" name="table">'+tableIds(count).map(n=>'<option value="'+n+'" '+(p.table===n?'selected':'')+'>Table '+n+'</option>').join('')+'</select></label>'+field('Seat number','seat',p.seatNo||1,'number','id="seat-number" min="1" step="1"')+'<p id="seat-note" aria-live="polite"></p>',d=>{
+  const players=t.players.filter(q=>!q.out).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!players.length)return toast('Register a player first.');
+  // For older events without tables, do not change any assignments until Save.
+  const initial={tableCount:count,players:players.map(q=>({...q}))};
+  assignTables(initial);
+  const seats=initial.players;
+  const find=key=>seats.find(q=>q.id===key);
+  let p=find(id)||seats[0];
+  const label=q=>esc(q.name)+' · T'+q.table+' / S'+q.seatNo+(q.seatLocked?' · Locked':'');
+  const other=(table,seat)=>seats.find(q=>q!==p&&q.table===table&&q.seatNo===seat);
+  modal('Move player or swap seats',`
+    <label>Player to move<select name="player" id="move-person">${seats.map(q=>`<option value="${esc(q.id)}" ${p===q?'selected':''}>${label(q)}</option>`).join('')}</select></label>
+    <label>Swap with<select id="swap-person"></select></label>
+    <div class="lock-pair"><label>Table<select id="seat-table" name="table">${tableIds(count).map(n=>'<option value="'+n+'">Table '+n+'</option>').join('')}</select></label>
+    ${field('Seat number','seat',p.seatNo,'number','id="seat-number" min="1" step="1"')}</div>
+    <label class="choice"><input type="checkbox" name="keep" id="seat-lock"> Lock this seat for future draws</label>
+    <p id="seat-note" aria-live="polite"></p>
+    <small>Only seating changes. Stacks, purchases, player status and the tournament clock stay unchanged.</small>`,d=>{
     const table=Number(d.get('table')),seat=Number(d.get('seat'));
-    if(current()!==t||tournamentStatus(t)==='past'||!tableIds(count).includes(table)||!Number.isSafeInteger(seat)||seat<1)return false;
-    t.tableCount=count;
-    assignTables(t);
-    const q=other(table,seat);
-    if(q){
-      if(!confirm('Swap seats with '+q.name+'?'))return false;
-      q.table=p.table;q.seatNo=p.seatNo;
+    if(current()!==t||tournamentStatus(t)==='past'||!tableIds(count).includes(table)||!Number.isSafeInteger(seat)||seat<1){
+      $('#seat-note').textContent='The event changed. Reopen the seat editor.';return false;
     }
-    p.table=table;p.seatNo=seat;
+    const q=other(table,seat);
+    if(q?.seatLocked||q&&!confirm('Swap seats with '+q.name+'?'))return false;
+    if(q){q.table=p.table;q.seatNo=p.seatNo}
+    p.table=table;p.seatNo=seat;p.seatLocked=d.has('keep');
+    t.tableCount=count;
+    for(const live of players){
+      const target=find(live.id);
+      live.table=target.table;live.seatNo=target.seatNo;live.seatLocked=!!target.seatLocked;
+    }
+    toast(p.name+' · Table '+table+' · Seat '+seat+(p.seatLocked?' · Locked':''));
   },'Save seat');
-  $('#seat-table').onchange=$('#seat-number').oninput=notice;
-  notice();
+  const table=$('#seat-table'),seat=$('#seat-number'),swap=$('#swap-person'),keep=$('#seat-lock');
+  function notice(){
+    const q=other(+table.value,+seat.value);
+    swap.value=q?.id||'';
+    $('#modal .primary').disabled=!!q?.seatLocked;
+    $('#seat-note').textContent=q?.seatLocked?'Locked for '+q.name+'. Unlock that seat before swapping.':
+      q?'Swap '+p.name+' with '+q.name+' at Table '+q.table+', Seat '+q.seatNo+'.':
+      'Table '+table.value+' · Seat '+seat.value+' for '+p.name+(keep.checked?' · Locked':' · Unlocked');
+  }
+  function choose(){
+    p=find($('#move-person').value);
+    table.value=String(p.table);seat.value=String(p.seatNo);keep.checked=!!p.seatLocked||!t.tableCount;
+    swap.innerHTML='<option value="">Select a seat manually</option>'+seats.filter(q=>q!==p).map(q=>
+      `<option value="${esc(q.id)}" ${q.seatLocked?'disabled':''}>${label(q)}</option>`).join('');
+    notice();
+  }
+  $('#move-person').onchange=choose;
+  swap.onchange=()=>{
+    const q=find(swap.value)||p;
+    table.value=String(q.table);seat.value=String(q.seatNo);notice();
+  };
+  table.onchange=seat.oninput=keep.onchange=notice;
+  choose();
 }
 function seatControl(t,p){
   const done=t.levels?.length&&tournamentStatus(t)==='past';const edit=signed&&!p.out&&!done?'<button type="button" class="seat-edit" data-edit-seat="'+esc(p.id)+'">'+(t.tableCount?'Change seat':'Assign seat')+'</button>':'';
   if(!t.tableCount)return edit;
   if(p.out)return '<small> · Out</small>';
-  const tag=`<small class="seat-tag">Seat ${p.seatNo}</small>${edit}`;
+  const tag=`<small class="seat-tag">Seat ${p.seatNo}${p.seatLocked?' · Locked':''}</small>${edit}${edit?`<button type="button" class="seat-edit" data-lock-seat="${esc(p.id)}" aria-label="${p.seatLocked?'Unlock':'Lock'} seat for ${esc(p.name)}">${p.seatLocked?'Unlock seat':'Lock seat'}</button>`:''}`;
   if(done)return ' · Table '+p.table+' '+tag;
   if(t.tableCount===1)return '<small> · '+singleLabel(t)+'</small> '+tag;
-  return ` ${tag}<select class="seat-choice" data-seat-player="${esc(p.id)}" aria-label="Table for ${esc(p.name)}">${tableIds(t.tableCount).map(n=>`<option value="${n}" ${p.table===n?'selected':''}>Table ${n}</option>`).join('')}</select>`;
+  return ` ${tag}<select class="seat-choice" ${p.seatLocked?'disabled':''} data-seat-player="${esc(p.id)}" aria-label="Table for ${esc(p.name)}">${tableIds(t.tableCount).map(n=>`<option value="${n}" ${p.table===n?'selected':''}>Table ${n}</option>`).join('')}</select>`;
 }
 function tableDialog(t,merge){
+  if(!signed||tournamentStatus(t)==='past')return;
   let count=merge?1:t.tableCount||2;
   const eligible=t.players.filter(p=>!p.out);
+  const locks=new Map(eligible.filter(p=>p.seatLocked).map(p=>[p.id,{table:p.table,seatNo:p.seatNo}]));
   let seats;
   function preview(){
-    seats=drawTables(t,count);
+    try{seats=drawTables(t,count,locks)}
+    catch(e){seats=null;return '<p role="alert" class="draw-warning">'+esc(e.message)+'</p>'}
     return tableIds(count).map(n=>{
       const group=eligible.filter(p=>seats.get(p.id).table===n).sort((a,b)=>seats.get(a.id).seatNo-seats.get(b.id).seatNo);
-      return `<div><h3>Table ${n} · ${group.length}</h3>${group.map(p=>`<p><b class="seat-tag">Seat ${seats.get(p.id).seatNo}</b> ${esc(p.name)}${p.entries.length?'':' · Waiting'}</p>`).join('')}</div>`;
+      return `<div><h3>Table ${n} · ${group.length}</h3>${group.map(p=>`<p><b class="seat-tag">Seat ${seats.get(p.id).seatNo}</b> ${esc(p.name)}${locks.has(p.id)?' · Locked':''}${p.entries.length?'':' · Waiting'}</p>`).join('')}</div>`;
     }).join('');
   }
-  modal(merge?'Combine to final table?':'Draw tables',
-    (merge?`<p>Move all ${eligible.length} remaining players to randomly assigned seats at Table 1. Confirm there is room for everyone.</p>`:
-    `<label>Number of tables<select id="draw-count">${tableOptions(count)}</select></label>
+  function lockedList(){
+    return eligible.filter(p=>locks.has(p.id)).map(p=>{
+      const lock=locks.get(p.id);
+      return `<div class="row between"><b>${esc(p.name)} · T${lock.table} / S${lock.seatNo}</b><button type="button" data-release="${esc(p.id)}">Unlock</button></div>`;
+    }).join('');
+  }
+  function tableOptionsForLocks(){
+    return tableIds(count).map(n=>'<option value="'+n+'">Table '+n+'</option>').join('');
+  }
+  modal(merge?'Combine to final table?':'Draw tables',`
+    ${merge?'<p>Combine at Table 1. Move or unlock seats from other tables first.</p>':'<label>Number of tables<select id="draw-count">'+tableOptions(count)+'</select></label>'}
+    <div class="lock-editor"><strong>Reserve specific seats</strong>
+      <p class="muted">Lock a player first. Only unlocked players shuffle. Apply the draw to save.</p>
+      <div id="locked-list">${lockedList()}</div>
+      <label>Player<select id="lock-player"><option value="">Choose a player</option>${eligible.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')}</select></label>
+      <div class="lock-pair"><label>Table<select id="lock-table">${tableOptionsForLocks()}</select></label>
+      <label>Seat<input type="number" id="lock-number" min="1" step="1" value="1"></label></div>
+      <button type="button" id="lock-add">Lock seat</button>
+      <div class="draw-warning" role="alert" id="lock-error"></div>
+    </div>
     <button type="button" id="shuffle-tables">Shuffle again</button>
     <div id="seat-preview" class="seat-stats" aria-live="polite">${preview()}</div>
-    <p>Apply draw saves the tables and seats shown above. New players join the smallest table.</p>`)+
-    '<p class="muted">The clock continues. Purchases, eliminations, chip counts and payouts stay unchanged.</p>',
-    ()=>{
-      if(current()!==t)return false;
-      t.tableCount=count;
-      t.finalTable=merge;
-      if(merge)seats=drawTables(t,1);
-      for(const p of eligible)Object.assign(p,seats.get(p.id));
+    <p class="muted">The clock continues. Payments and stacks stay unchanged.</p>`,()=>{
+      if(current()!==t||t.completedAt||!seats)return false;
+      if($('#lock-player').value&&eligible.some(p=>p.id===$('#lock-player').value)){
+        $('#lock-error').textContent='Click Lock seat or clear the selected player before applying.';return false;
+      }
+      t.tableCount=count;t.finalTable=merge;
+      for(const p of eligible){
+        Object.assign(p,seats.get(p.id));
+        p.seatLocked=locks.has(p.id);
+      }
       assignTables(t);
     },merge?'Combine tables':'Apply draw');
-  if(!merge){
-    $('#draw-count').onchange=e=>{
-      count=Number(e.target.value);
-      $('#seat-preview').innerHTML=preview();
-    };
-    $('#shuffle-tables').onclick=()=>$('#seat-preview').innerHTML=preview();
+  function redraw(){
+    $('#lock-error').textContent='';
+    $('#locked-list').innerHTML=lockedList();
+    $('#seat-preview').innerHTML=preview();
+    $('#modal .primary').disabled=!seats;
   }
+  if(!merge)$('#draw-count').onchange=e=>{
+    count=Number(e.target.value);
+    $('#lock-table').innerHTML=tableOptionsForLocks();
+    redraw();
+  };
+  $('#lock-add').onclick=()=>{
+    const id=$('#lock-player').value,table=+$('#lock-table').value,seatNo=+$('#lock-number').value;
+    const conflict=eligible.find(p=>p.id!==id&&locks.get(p.id)?.table===table&&locks.get(p.id).seatNo===seatNo);
+    if(!id||!Number.isSafeInteger(seatNo)||seatNo<1||conflict){
+      $('#lock-error').textContent=conflict?'Already locked for '+conflict.name+'.':!id?'Select a player.':'Enter a positive whole seat number.';
+      return;
+    }
+    locks.set(id,{table,seatNo});
+    $('#lock-player').value='';
+    redraw();
+  };
+  $('#locked-list').onclick=e=>{
+    const id=e.target.dataset.release;
+    if(id){locks.delete(id);redraw()}
+  };
+  $('#modal .primary').disabled=!seats;
+  $('#shuffle-tables').onclick=redraw;
 }
 function tableCaption(t){
   if(t.tableCount>1)return tableIds(t.tableCount).map(n=>'T'+n+' · '+tableNumbers(t,n).live.length).join(' / ');
@@ -752,7 +858,7 @@ function rosterStack(t,p,s){
   const rank=1+s.active.filter(other=>other.chips>p.chips).length;
   return `${fmt(p.chips)}<br><small>Rank ${rank}${blind?' · '+(p.chips/blind).toFixed(1)+' BB':''}</small>`;
 }
-function players(t,full){const s=stats(t);return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2><p class="muted" style="font-size:14px;margin-top:8px">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons · Collected ${money(t.players.flatMap(p=>p.entries).filter(e=>e.paid).reduce((sum,e)=>sum+e.buy+e.fee,0))}</p></div><div class="row player-tools">${t.tableCount?'':'<button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>${t.players.length?`<div class="tablewrap"><table><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th><th>Chip stack</th><th>Status</th><th>Manage</th></tr></thead><tbody>${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td><td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td><td>${rosterStack(t,p,s)}</td><td>${rosterStatus(p)}${p.entries.some(e=>!e.paid)?'<br><small style="color:#e8bc7f">Payment pending</small>':''}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
+function players(t,full){const s=stats(t);return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2><p class="muted" style="font-size:14px;margin-top:8px">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons · Collected ${money(t.players.flatMap(p=>p.entries).filter(e=>e.paid).reduce((sum,e)=>sum+e.buy+e.fee,0))}</p></div><div class="row player-tools">${t.tableCount||t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>${t.players.length?`<div class="tablewrap"><table><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th><th>Chip stack</th><th>Status</th><th>Manage</th></tr></thead><tbody>${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td><td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td><td>${rosterStack(t,p,s)}</td><td>${rosterStatus(p)}${p.entries.some(e=>!e.paid)?'<br><small style="color:#e8bc7f">Payment pending</small>':''}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
 function structureTable(t){return `<section class="panel structure"><div class="panelhead row between"><h2>${esc(t.structureName||'Tournament blind levels')}</h2><button data-action="save-structure">Save as structure</button><button data-action="edit-level">Edit current level</button></div><div class="note">${timingLabel(t.timing)}<br>${t.minutes}-minute levels · Big blind ante · ${t.breakmin}-minute break every ${t.every} levels</div><div class="tablewrap"><table><thead><tr><th>Level</th><th>Small blind</th><th>Big blind</th><th>Ante</th><th>Duration</th></tr></thead><tbody>${t.levels.map((l,i)=>`<tr class="${i===t.level?'current':''}"><td>${l.name}${i===t.level?' · Current':''}</td><td>${l.break?'—':fmt(l.sb)}</td><td>${l.break?'—':fmt(l.bb)}</td><td>${l.break?'—':fmt(l.ante)}</td><td>${l.seconds/60} min</td></tr>`).join('')}</tbody></table></div></section>`}
 function quickPurchase(id,kind,paid=false){
   const t=normalizeTournament(current()),p=t.players.find(x=>x.id===id);if(!p)return;
@@ -767,6 +873,13 @@ function quickPurchase(id,kind,paid=false){
 }
 function bind(){
   bindEventFilters();
+  document.querySelectorAll('[data-lock-seat]').forEach(b=>b.onclick=()=>{
+    const t=current(),p=t?.players.find(q=>q.id===b.dataset.lockSeat);
+    if(!signed||!p||p.out||!p.seatNo||tournamentStatus(t)==='past')return;
+    p.seatLocked=!p.seatLocked;
+    save();render();
+    toast(p.name+' · Seat '+(p.seatLocked?'locked':'unlocked'));
+  });
   document.querySelectorAll('[data-edit-seat]').forEach(b=>b.onclick=()=>seatDialog(current(),b.dataset.editSeat));
   const event=current();
   if(event&&tournamentStatus(event)==='past'){
@@ -785,7 +898,7 @@ function bind(){
 
   document.querySelectorAll('[data-seat-player]').forEach(select=>select.onchange=()=>{
     const t=current(),p=t.players.find(p=>p.id===select.dataset.seatPlayer);
-    if(!p||p.out||t.tableCount<2||!tableIds(t.tableCount).includes(+select.value))return;
+    if(!p||p.out||p.seatLocked||t.tableCount<2||!tableIds(t.tableCount).includes(+select.value))return;
     delete p.seatNo;p.table=Number(select.value);save();render();
   });
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='assistant'){window.open('http://127.0.0.1:4488/','_blank','noopener,noreferrer');return}if(b.dataset.view==='bots'){location.href='bots.html';return}timerMode=false;tv=false;view=b.dataset.view;render()});document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(b.dataset.action));document.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>['plus','minus','addon'].includes(b.dataset.intent)?quickPurchase(b.dataset.player,b.dataset.intent):manage(b.dataset.player,false,b.dataset.intent||''));document.querySelectorAll('[data-buyin]').forEach(b=>b.onchange=()=>quickPurchase(b.dataset.buyin,'buyin'));$('#tournament-select').onchange=e=>{timerMode=false;tv=false;db.selected=e.target.value;view='event';save();render()};bindManagement();bindBlindDetail();document.querySelectorAll('[data-profile-sort]').forEach(b=>b.onclick=()=>sortProfiles(b.dataset.profileSort));document.querySelectorAll('[data-delete-profile]').forEach(b=>b.onclick=()=>deletePlayerProfile(b.dataset.deleteProfile));document.querySelectorAll('[data-edit-profile]').forEach(b=>b.onclick=()=>editPlayerProfile(b.dataset.editProfile));document.querySelectorAll('[data-clone-live]').forEach(b=>b.onclick=()=>createLiveTournament(b.dataset.cloneLive));document.querySelectorAll('[data-room-action]').forEach(b=>b.onclick=()=>b.dataset.roomAction==='add-player'?editPlayerProfile():editPlayerTemplate());document.querySelectorAll('[data-edit-roster]').forEach(b=>b.onclick=()=>editPlayerTemplate(b.dataset.editRoster))}
@@ -865,7 +978,7 @@ function refreshBlinds(t){
   $(selectId).onchange=preview;
   preview();
 }
-function action(a,confirmed=false){let t=current();if(a==='settlement'&&t)return openSettlement(t);if(t&&signed&&(a==='schedule'||a==='edit-tournament'))return scheduleTournament(t,a==='edit-tournament');if(t&&(a==='draw-tables'||a==='merge-tables'))return tableDialog(t,a==='merge-tables');if(a==='refresh-blinds'&&t)return refreshBlinds(t);if(a==='live-entry'&&t)return liveEntry(t);if(a==='logout'){signed=false;sessionStorage.removeItem('gspr.admin');render()}if(a==='create'){view='create';render();return}if(a==='custom-create')return createLiveTournament();if(a==='demo'){const x={id:crypto.randomUUID(),name:'Sunday Deepstack · Demo',venue:'Georgia Study Poker Room',date:new Date().toLocaleDateString('en-CA'),buy:100,fee:10,stack:20000,minutes:20,every:4,breakmin:10,players:[],level:2,running:false,remaining:14*60+32};x.levels=structure(20,4,10);['Alex Morgan','Jordan Lee','Sam Parker','Casey Williams','Taylor Brooks','Jamie Chen','Riley Davis','Chris Patel'].forEach((name,i)=>x.players.push({id:crypto.randomUUID(),name,chips:[42000,31000,25000,20000,18000,14000,10000,0][i],out:i===7,entries:[{buy:100,fee:10,paid:i!==5,at:Date.now()}]}));db.tournaments.push(x);db.selected=x.id;save();render()}if(a==='timer'){if(!t)return toast('Open a tournament first.');timerReturnView=view;timerMode=true;tv=false;view='timer';render();return}if(a==='timer-display'){tv=!tv;render();return}if(a==='timer-structure'){if(t)modal('Blind schedule · '+esc(t.structureName||t.name),structureRows(t.levels),()=>{},'Done');return}if(a==='tv'){timerReturnView=view;timerMode=false;if(!t)return toast('Create a tournament first.');tv=true;view='overview';render();document.documentElement.requestFullscreen?.().catch(()=>{})}if(a==='exit-tv'){tv=false;timerMode=false;view=timerReturnView;if(document.fullscreenElement)document.exitFullscreen();render();return}if(!t)return;if(a==='duplicate')return duplicateLive(t.id);if(a==='finish')return finishEvent(t);if(a==='current-structure'){view='tournament-structure';render();return}if(a==='save-structure')return editBlindStructure(null,false,{name:t.name+' structure',levels:t.levels,timing:t.timing});normalizeTournament(t);if(a==='purchase-settings')return purchaseSettings(t);if(a==='chip-counts')return chipCounts(t);if(a==='show-stacks'){t.showStacks=!t.showStacks;save();render();return}if(a==='toggle'){if(!signed||tournamentStatus(t)==='past')return;if(t.running){t.remaining=remaining(t);t.running=false}else{if(!t.remaining&&t.level===t.levels.length-1)return toast('The blind structure is complete.');delete t.podium;t.completedAt=null;t.startedAt??=Date.now();t.ends=Date.now()+t.remaining*1000;t.running=true}save();render()}if(a==='next')return levelDialog(t);if(a==='select-players'){modal('Select players',playerSelection(t),d=>{const before=t.players.length;registerSelectedPlayers(t,d);if(!tv&&!timerMode)view='event';const added=t.players.length-before;toast(added+' new '+(added===1?'player':'players')+' registered · '+t.players.length+' total')},'Register players');bindPlayerSelection();return}if(a==='add'){modal('Add a player',`<button type="button" id="pick-saved">Select players from saved list</button>${tablePicker(t)}${field('Player name','name','','text','maxlength="60" placeholder="Full name"')}<label class="choice"><input type="checkbox" name="buyin" value="default" checked>Buy-in · ${money(t.buy)} + ${money(t.fee)} fee · ${fmt(t.stack)} chips</label><label>Payment status<select name="paid"><option value="yes">Paid</option><option value="no">Pending</option></select></label><p class="muted">Uses tournament setup. Rebuys and the optional add-on are tracked separately.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('This player exists. Use Manage to add a rebuy.');return false}if(!t.sample)rememberPlayer(name);t.players.push({id:crypto.randomUUID(),name,table:selectedTable(t,d),chips:d.get('buyin')?t.stack:0,out:false,entries:d.get('buyin')?[purchase(t,'buyin',d.get('paid')==='yes')]:[]})},'Add player');$('#pick-saved').onclick=()=>{$('#modal').close();action('select-players')};return}if(a==='edit-level'){let l=t.levels[t.level];modal('Edit current level',`<div class="formgrid">${l.break?'':field('Small blind','sb',l.sb,'number','min="1"')+field('Big blind','bb',l.bb,'number','min="1"')+field('Ante','ante',l.ante,'number','min="0"')}${field('Time remaining (minutes)','duration',Math.max(1,Math.ceil(remaining(t)/60)),'number','min="1" max="120"')}</div>`,d=>{if(!l.break){if(+d.get('sb')>+d.get('bb')){toast('Big blind must be at least the small blind.');return false}for(let k of ['sb','bb','ante'])l[k]=+d.get(k)}t.remaining=+d.get('duration')*60;l.seconds=Math.max(l.seconds,t.remaining);t.ends=Date.now()+t.remaining*1000})}}
+function action(a,confirmed=false){let t=current();if(a==='settlement'&&t)return openSettlement(t);if(t&&signed&&(a==='schedule'||a==='edit-tournament'))return scheduleTournament(t,a==='edit-tournament');if(t&&a==='move-player')return seatDialog(t);if(t&&(a==='draw-tables'||a==='merge-tables'))return tableDialog(t,a==='merge-tables');if(a==='refresh-blinds'&&t)return refreshBlinds(t);if(a==='live-entry'&&t)return liveEntry(t);if(a==='logout'){signed=false;sessionStorage.removeItem('gspr.admin');render()}if(a==='create'){view='create';render();return}if(a==='custom-create')return createLiveTournament();if(a==='demo'){const x={id:crypto.randomUUID(),name:'Sunday Deepstack · Demo',venue:'Georgia Study Poker Room',date:new Date().toLocaleDateString('en-CA'),buy:100,fee:10,stack:20000,minutes:20,every:4,breakmin:10,players:[],level:2,running:false,remaining:14*60+32};x.levels=structure(20,4,10);['Alex Morgan','Jordan Lee','Sam Parker','Casey Williams','Taylor Brooks','Jamie Chen','Riley Davis','Chris Patel'].forEach((name,i)=>x.players.push({id:crypto.randomUUID(),name,chips:[42000,31000,25000,20000,18000,14000,10000,0][i],out:i===7,entries:[{buy:100,fee:10,paid:i!==5,at:Date.now()}]}));db.tournaments.push(x);db.selected=x.id;save();render()}if(a==='timer'){if(!t)return toast('Open a tournament first.');timerReturnView=view;timerMode=true;tv=false;view='timer';render();return}if(a==='timer-display'){tv=!tv;render();return}if(a==='timer-structure'){if(t)modal('Blind schedule · '+esc(t.structureName||t.name),structureRows(t.levels),()=>{},'Done');return}if(a==='tv'){timerReturnView=view;timerMode=false;if(!t)return toast('Create a tournament first.');tv=true;view='overview';render();document.documentElement.requestFullscreen?.().catch(()=>{})}if(a==='exit-tv'){tv=false;timerMode=false;view=timerReturnView;if(document.fullscreenElement)document.exitFullscreen();render();return}if(!t)return;if(a==='duplicate')return duplicateLive(t.id);if(a==='finish')return finishEvent(t);if(a==='current-structure'){view='tournament-structure';render();return}if(a==='save-structure')return editBlindStructure(null,false,{name:t.name+' structure',levels:t.levels,timing:t.timing});normalizeTournament(t);if(a==='purchase-settings')return purchaseSettings(t);if(a==='chip-counts')return chipCounts(t);if(a==='show-stacks'){t.showStacks=!t.showStacks;save();render();return}if(a==='toggle'){if(!signed||tournamentStatus(t)==='past')return;if(t.running){t.remaining=remaining(t);t.running=false}else{if(!t.remaining&&t.level===t.levels.length-1)return toast('The blind structure is complete.');delete t.podium;t.completedAt=null;t.startedAt??=Date.now();t.ends=Date.now()+t.remaining*1000;t.running=true}save();render()}if(a==='next')return levelDialog(t);if(a==='select-players'){modal('Select players',playerSelection(t),d=>{const before=t.players.length;registerSelectedPlayers(t,d);if(!tv&&!timerMode)view='event';const added=t.players.length-before;toast(added+' new '+(added===1?'player':'players')+' registered · '+t.players.length+' total')},'Register players');bindPlayerSelection();return}if(a==='add'){modal('Add a player',`<button type="button" id="pick-saved">Select players from saved list</button>${tablePicker(t)}${field('Player name','name','','text','maxlength="60" placeholder="Full name"')}<label class="choice"><input type="checkbox" name="buyin" value="default" checked>Buy-in · ${money(t.buy)} + ${money(t.fee)} fee · ${fmt(t.stack)} chips</label><label>Payment status<select name="paid"><option value="yes">Paid</option><option value="no">Pending</option></select></label><p class="muted">Uses tournament setup. Rebuys and the optional add-on are tracked separately.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('This player exists. Use Manage to add a rebuy.');return false}if(!t.sample)rememberPlayer(name);t.players.push({id:crypto.randomUUID(),name,table:selectedTable(t,d),chips:d.get('buyin')?t.stack:0,out:false,entries:d.get('buyin')?[purchase(t,'buyin',d.get('paid')==='yes')]:[]})},'Add player');$('#pick-saved').onclick=()=>{$('#modal').close();action('select-players')};return}if(a==='edit-level'){let l=t.levels[t.level];modal('Edit current level',`<div class="formgrid">${l.break?'':field('Small blind','sb',l.sb,'number','min="1"')+field('Big blind','bb',l.bb,'number','min="1"')+field('Ante','ante',l.ante,'number','min="0"')}${field('Time remaining (minutes)','duration',Math.max(1,Math.ceil(remaining(t)/60)),'number','min="1" max="120"')}</div>`,d=>{if(!l.break){if(+d.get('sb')>+d.get('bb')){toast('Big blind must be at least the small blind.');return false}for(let k of ['sb','bb','ante'])l[k]=+d.get(k)}t.remaining=+d.get('duration')*60;l.seconds=Math.max(l.seconds,t.remaining);t.ends=Date.now()+t.remaining*1000})}}
 function manage(id,confirmed=false,intent=''){
   const t=normalizeTournament(current()),p=t.players.find(p=>p.id===id);let entries=p.entries.map(e=>({...e})),deletePlayer=false;
   modal('Manage '+esc(p.name),`${field('Player name','name',p.name,'text','maxlength="60"')}${field('Current chip count','chips',p.chips,'number','min="0"')}<label>Player status<select name="status"><option value="active" ${!p.out?'selected':''}>Playing</option><option value="out" ${p.out?'selected':''}>Eliminated</option></select></label><div class="purchase-grid"><div><h3>Buy-in</h3><label class="choice"><input type="checkbox" id="buyin-toggle" ${entries.some(e=>e.kind==='buyin')?'checked':''}>Initial entry</label><small id="initial-summary"></small></div><div><h3>Rebuys</h3><div class="row counter"><button type="button" id="entry-minus" aria-label="Remove rebuy">−</button><strong id="entry-count" aria-live="polite"></strong><button type="button" id="entry-plus" aria-label="Add rebuy">+</button></div><small>${money(t.rebuy)} · ${fmt(t.rebuyStack)} chips each</small></div><div><h3>One add-on</h3><label class="choice"><input type="checkbox" name="addon" id="addon-toggle">Select add-on</label><small>${money(t.addon)} · ${fmt(t.addonStack)} chips<br>One per player · select at add-on break</small></div></div><div id="purchase-total" class="demo" aria-live="polite"></div><h3>Purchase ledger</h3><div id="entry-ledger"></div><p class="muted">Changes apply on Save. Rebuys add chips; removing a purchase subtracts its issued chips, down to zero. Elimination retains the player’s buy-ins in the prize pool.</p>${canRemoveRegistration(t)?'<button type="button" id="remove-player" class="ghost">Remove registration and purchases</button>':''}<div id="entry-warning" class="error" role="status"></div>`,d=>{
