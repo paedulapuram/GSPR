@@ -55,8 +55,8 @@ function settlementData(t, places = [], deal=t.deal) {
     if(unique)shares=places.map(()=>100/places.length);
   }else if(!good)error='Enter positive prize percentages totaling 100%.';
   else if(mode==='icm'){
-    if(!active.length||active.length>16||ladder.length>active.length)error='ICM requires 1–16 active players and no more prizes than active players.';
-    else if(places.length!==active.length||!active.every(r=>places.includes(r.id)))error='Use every active player for ICM.';
+    if(!unique||places.length>16||ladder.length>places.length)error='ICM requires 1–16 active players and no more prizes than active players.';
+    else if((!deal.selectedOnly&&places.length!==active.length)||!places.every(id=>active.some(r=>r.id===id)))error='Select active players for ICM.';
     else{
       shares=icmShares(places.map(id=>active.find(r=>r.id===id).end),ladder);
       if(!shares.length)error='Update stacks first. Every active player needs a positive stack.';
@@ -89,7 +89,7 @@ function openSettlement(t){
   const signedCash=n=>n<0?'−'+cash(-n):cash(n);
   const query=sel=>dialog.querySelector(sel);
   const data=settlementData(t,t.podium);
-  const title=`<div class="row between"><div><small>GSPR · COMPLETED</small><h2>${esc(t.name)} · Settlement</h2></div><button type="button" data-close>Close</button></div>`;
+  const title=`<div class="row between"><div><small>GSPR · COMPLETED ${esc(t.finishReason||"")}</small><h2>${esc(t.name)} · Settlement</h2></div><button type="button" data-close>Close</button></div>`;
   const closeButton=()=>query('[data-close]').onclick=()=>dialog.close();
   function choose(){
     const active=data.active;
@@ -119,13 +119,13 @@ function openSettlement(t){
     function refresh(){
       const custom=method==='custom',equal=custom&&f.equal.checked;
       const mode=equal?'equal':custom?'percent':method;
-      const places=method==='icm'?active.map(r=>r.id):new FormData(form).getAll('place');
+      const places=new FormData(form).getAll('place');
       const ladder=method==='icm'?f.ladder.value.split(',').map(v=>Number(v.trim().replace(/%$/,''))):
         custom&&!equal?new FormData(form).getAll('share').map(Number):standard;
       const total=ladder.reduce((a,b)=>a+b,0);
       query('#total').textContent=equal?'Equal split · '+(100/places.length).toFixed(3)+'% each':
         'Total · '+(Number.isFinite(total)?+total.toFixed(6):'—')+'% of 100%';
-      const deal={mode,ladder};
+      const deal={mode,ladder,...(mode==='icm'?{selectedOnly:true}:{})};
       draft=settlementData(t,places,deal);
       draft.deal=deal;draft.places=places;
       query('[role=alert]').textContent=draft.error;
@@ -139,13 +139,13 @@ function openSettlement(t){
       const custom=method==='custom',icm=method==='icm';
       query('#custom-controls').hidden=!custom;
       query('#ladder').hidden=!icm;
-      query('#help').textContent=icm?'All active players share the pool according to their stacks and the remaining prizes. Check chip counts before saving.'+
+      query('#help').textContent=icm?'Select the active players in the deal. Excluded players receive zero. Verify stacks and remaining prizes.'+
         (data.sum('delta')?' Warning: ending stacks differ from purchases by '+fmt(data.sum('delta'))+' chips.':''):
         custom?(f.equal.checked?'Select everyone in the chop. Extra cents go in selection order.':'Pick each player once and enter their percentage. Shares must total 100%.'):
         'Confirm the official finishing order. Initial suggestions use stack size.';
       const n=icm?0:custom?+f.count.value:standard.length;
       const selected=custom?customIds:fixedIds;
-      query('#winners').innerHTML=Array.from({length:n},(_,i)=>`<div class="deal-player"><label>${custom?'Recipient '+(i+1):['1st','2nd','3rd'][i]+' place · '+standard[i]+'%'}<select required name="place"><option value="">Select player</option>${data.eligible.map(r=>`<option value="${esc(r.id)}" ${selected[i]===r.id?'selected':''}>${esc(r.name)} · ${fmt(r.end)} chips</option>`).join('')}</select></label>
+      query('#winners').innerHTML=icm?active.map(r=>`<label class="choice"><input type="checkbox" name="place" value="${esc(r.id)}" ${t.deal?.mode!=='icm'||chosen.includes(r.id)?'checked':''}>${esc(r.name)} · ${fmt(r.end)} chips</label>`).join(''):Array.from({length:n},(_,i)=>`<div class="deal-player"><label>${custom?'Recipient '+(i+1):['1st','2nd','3rd'][i]+' place · '+standard[i]+'%'}<select required name="place"><option value="">Select player</option>${data.eligible.map(r=>`<option value="${esc(r.id)}" ${selected[i]===r.id?'selected':''}>${esc(r.name)} · ${fmt(r.end)} chips</option>`).join('')}</select></label>
       ${custom&&!f.equal.checked?`<label>Share %<input type="number" required min="0" max="100" step="any" name="share" value="${esc(values[i]??'')}"></label>`:''}</div>`).join('');
       refresh();
     }
@@ -158,7 +158,7 @@ function openSettlement(t){
     f.ladder.oninput=refresh;
     query('#winners').oninput=()=>{
       const entries=new FormData(form);
-      Object.assign(method==='custom'?customIds:fixedIds,entries.getAll('place'));
+      if(method!=='icm')Object.assign(method==='custom'?customIds:fixedIds,entries.getAll('place'));
       Object.assign(values,entries.getAll('share'));
       refresh();
     };
@@ -198,7 +198,7 @@ function openSettlement(t){
         if(typeof v==='string'&&/^\s*[=+@-]/.test(s))s="'"+s;
         return '"'+s.replaceAll('"','""')+'"';
       };
-      const csv=[[t.name],['Method',d.mode,d.mode==='equal'?'Equal shares':d.ladder.join(' / ')+'%'],columns,...lines,totals,[reconciliation]].map(line=>line.map(quote).join(',')).join('\r\n');
+      const csv=[[t.name],['Finish reason',t.finishReason||''],['Method',d.mode,d.mode==='equal'?'Equal shares':d.ladder.join(' / ')+'%'],columns,...lines,totals,[reconciliation]].map(line=>line.map(quote).join(',')).join('\r\n');
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
       a.download='GSPR-settlement-'+t.id+'.csv';a.click();

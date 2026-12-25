@@ -1,7 +1,7 @@
 (function(root){
 const key='gspr.blindStructures.v1';
 function levels(minutes,every,breakMinutes){const pairs=[[100,200],[200,400],[300,600],[400,800],[500,1000],[600,1200],[800,1600],[1000,2000],[1500,3000],[2000,4000],[3000,6000],[4000,8000],[6000,12000],[8000,16000],[10000,20000],[15000,30000]];const rows=[];pairs.forEach(([sb,bb],i)=>{rows.push({name:'Level '+(i+1),sb,bb,ante:bb,seconds:minutes*60});if((i+1)%every===0&&i<pairs.length-1)rows.push({name:'Break',break:true,seconds:breakMinutes*60})});return rows}
-function defaults(){return [{id:'standard',name:'Standard · 20-minute levels',levels:levels(20,5,10)},{id:'turbo',name:'Turbo · 10-minute levels',levels:levels(10,5,5)},{id:'deepstack',name:'Deepstack · 30-minute levels',levels:levels(30,4,10)}].map(s=>({...s,protected:true}))}
+function defaults(){return [{id:'standard',name:'Standard · 20-minute levels',levels:levels(20,5,10)},{id:'turbo',name:'Turbo · 10-minute levels',levels:levels(10,5,5)},{id:'deepstack',name:'Deepstack · 30-minute levels',levels:levels(30,4,10)},{id:'kupozi25',name:'Kupozi · 25 minutes · rebuys through level 6',levels:levels(25,6,10)}].map(s=>({...s,protected:true}))}
 function all(){let saved=[];try{saved=JSON.parse(localStorage.getItem(key))||[]}catch{}const base=defaults();return [...base,...saved.filter(s=>!base.some(d=>d.id===s.id))]}
 function list(){return all().filter(s=>!s.deleted)}
 function get(id){return list().find(s=>s.id===id)}

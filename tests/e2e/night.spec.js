@@ -1,0 +1,79 @@
+const {test,expect}=require('@playwright/test');
+test('25 minute TV clock, purchases, announcements and selected ICM',async({page,baseURL})=>{
+  await page.addInitScript(()=>{
+    window.spoken=[];
+    Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[],speak:u=>spoken.push(u.text)}});
+    window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+  });
+  await page.goto(baseURL);
+  await page.evaluate(()=>{
+    sessionStorage.setItem('gspr.admin','yes');
+    const t={id:'demo',name:'Night',structureId:'kupozi25',rebuyThrough:6,buy:100,fee:0,stack:20000,
+      minutes:25,every:6,breakmin:10,level:0,remaining:1500,running:false,
+      levels:BlindLibrary.get('kupozi25').levels,players:['A','B','C','D','E'].map(name=>({
+        id:name,name,chips:20000,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]
+      }))};
+    localStorage.setItem('gspr.room.v1',JSON.stringify({tournaments:[t],selected:t.id}));
+  });
+  await page.reload();
+  const click=s=>page.locator(s).first().click({timeout:3500});
+  const save=()=>click('#modal .primary');
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gspr.room.v1')).tournaments[0]);
+  await click('[data-open-live]');
+  await click('[data-action=toggle]');
+  await click('[data-action=edit-level]');
+  await page.fill('[name=duration]','1');
+  await page.fill('[name=seconds]','0');
+  await page.fill('[name=bb]','250');
+  await save();
+  expect((await read()).levels[1]).toMatchObject({seconds:1500,bb:400});
+  expect(await page.evaluate(()=>BlindLibrary.get('kupozi25').levels[0].bb)).toBe(200);
+  await click('[data-action=timer]');
+  await click('[data-action=timer-display]');
+  await click('.timer-toolbar [data-action=live-entry]');
+  await save();
+  expect((await read()).players[0].chips).toBe(40000);
+  expect(await page.evaluate(()=>stats(current()).pool)).toBe(600);
+  await click('[data-action=exit-tv]');
+  await click('[data-player="E"][data-intent=eliminate]');
+  await save();
+  const speech=await page.evaluate(()=>spoken);
+  expect(speech).toHaveLength(3);
+  expect(speech[0]).toContain('25 minutes');
+  expect(speech[1]).toContain('Level 2. Small blind 200. Big blind 400');
+  expect(speech[2]).toContain('E has been eliminated');
+  expect(await page.evaluate(()=>[5,6,7].map(level=>!!rebuyClosed({...current(),level})))).toEqual([false,true,true]);
+  await click('[data-action=finish]');
+  await page.selectOption('[name=reason]','Agreed chop');
+  await page.check('[name=settle]');
+  await save();
+  await page.check('[name=payout][value=icm]');
+  await page.uncheck('[name=place][value=D]');
+  await click('.settlement [type=submit]');
+  expect(await read()).toMatchObject({finishReason:'Agreed chop',podium:['A','B','C']});
+  await page.reload();
+  await click('[data-settle]');
+  await expect(page.locator('.settlement')).toContainText('Agreed chop');
+  expect(await page.evaluate(()=>settlementData(current(),current().podium).unallocated)).toBe(0);
+});
+
+test('create Kupozi and buy in a waiting player from TV',async({page,baseURL})=>{
+  await page.goto(baseURL);
+  await page.evaluate(()=>{sessionStorage.setItem('gspr.admin','yes')});
+  await page.reload();
+  await page.evaluate(()=>createLiveTournament());
+  await page.selectOption('#new-tournament-structure','kupozi25');
+  await expect(page.locator('[name=rebuyThrough]')).toHaveValue('6');
+  await page.fill('#modal [name=name]','Sample night');
+  await page.fill('#modal [name=newPlayers]','Player One');
+  await page.click('#modal .primary');
+  await page.click('[data-open-live]');
+  await page.evaluate(()=>action('tv'));
+  await page.click('.timer-toolbar [data-action=live-entry]');
+  await page.click('#modal .primary');
+  const state=await page.evaluate(()=>{
+    const t=current(),s=stats(t);
+    return [t.remaining,t.levels[6].break,t.rebuyThrough,t.players[0].chips,s.pool,s.chips];
+  });
+  expect(state).toEqual([1500,true,6,20000,100,20000]);
+});

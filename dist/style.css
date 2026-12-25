@@ -364,3 +364,12 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
   #modal:has(.lock-editor) #locked-list{max-height:18dvh;overflow:auto}
   #modal:has(.lock-editor) #locked-list:empty{display:none}
 }
+
+@media (orientation:landscape) {
+  .tv .timer-toolbar { max-width:98vw; gap:.32vw; }
+  .tv .timer-toolbar button { font-size:min(1.9vh,1.06vw); padding:.75vh .46vw; white-space:nowrap; }
+}
+@media (orientation:portrait) {
+  .tv .timer-toolbar { max-height:24vh; overflow:auto; gap:5px; }
+  .tv .timer-toolbar button { padding:7px; min-height:36px; }
+}
