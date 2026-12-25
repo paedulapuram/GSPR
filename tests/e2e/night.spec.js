@@ -77,3 +77,31 @@ test('create Kupozi and buy in a waiting player from TV',async({page,baseURL})=>
   });
   expect(state).toEqual([1500,true,6,20000,100,20000]);
 });
+test('venue welcome, both warnings once and two buzzer pulses at zero',async({page,baseURL})=>{
+  await page.goto(baseURL);
+  const result=await page.evaluate(()=>{
+    signed=true;
+    const t={id:'test',name:'Kupozi',date:'2025-12-25',venue:"Kishore's place",players:[],rebuyThrough:6,
+      levels:BlindLibrary.get('kupozi25').levels,level:0,running:true,ends:Date.now()+1500000};
+    db.tournaments=[t];db.selected=t.id;
+    const lines=[];
+    speakEvent=(_,line)=>lines.push(line);
+    let pulses=0;
+    bellContext={state:'running',currentTime:0,createOscillator:()=>({frequency:{},connect:()=>({connect(){}}),start(){pulses++},stop(){}}),
+      createGain:()=>({gain:{setValueAtTime(){},linearRampToValueAtTime(){}}})};
+    welcome(t);welcome(t);
+    for(const seconds of [121,120,119,60,59,0]){
+      t.ends=Date.now()+seconds*1000;
+      announceMinute(t);
+    }
+    sync(t);sync(t);
+    return {lines,pulses,level:t.level};
+  });
+  expect(result.lines).toHaveLength(3);
+  expect(result.lines[0]).toContain("Kishore's place");
+  expect(result.lines[0]).toContain('Thank you, Kishore');
+  expect(result.lines[1]).toContain('Two minutes remaining in Level 1. Next, Level 2');
+  expect(result.lines[2]).toContain('One minute remaining');
+  expect(result.pulses).toBe(2);
+  expect(result.level).toBe(1);
+});

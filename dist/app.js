@@ -3,7 +3,9 @@ const key='gspr.room.v1';let db;try{db=JSON.parse(localStorage.getItem(key))}cat
 const fmt=n=>Number(n).toLocaleString('en-US'), money=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2}), time=n=>`${String(Math.floor(Math.max(0,n)/60)).padStart(2,'0')}:${String(Math.floor(Math.max(0,n)%60)).padStart(2,'0')}`;
 const current=()=>db.tournaments.find(t=>t.id===db.selected);function save(){assignTables(current());updateTiming(current());localStorage.setItem(key,JSON.stringify(db))}function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';setTimeout(()=>$('#toast').style.display='none',3000)}
 function structure(minutes,every,breakmin){const blinds=[[100,200],[100,300],[200,400],[300,600],[400,800],[500,1000],[600,1200],[800,1600],[1000,2000],[1500,3000],[2000,4000],[3000,6000],[4000,8000],[5000,10000],[6000,12000],[8000,16000],[10000,20000],[15000,30000],[20000,40000],[30000,60000]];let rows=[];blinds.forEach(([sb,bb],i)=>{rows.push({name:'Level '+(i+1),sb,bb,ante:bb,seconds:minutes*60});if((i+1)%every===0&&i<blinds.length-1)rows.push({name:'Break',break:true,seconds:breakmin*60})});return rows}
-function remaining(t){return t.running?Math.max(0,Math.ceil((t.ends-Date.now())/1000)):t.remaining}function sync(t){let changed=false;while(t.running&&Date.now()>=t.ends){if(t.level+1>=t.levels.length){t.running=false;t.completedAt=t.ends;t.remaining=0;changed=true;break}t.level++;t.ends+=t.levels[t.level].seconds*1000;t.remaining=t.levels[t.level].seconds;changed=true}if(changed)save()}
+function remaining(t){return t.running?Math.max(0,Math.ceil((t.ends-Date.now())/1000)):t.remaining}function sync(t){let changed=false;
+const audible=t.running&&signed&&!t.voiceOff&&t===current()&&Date.now()-t.ends<4000;
+while(t.running&&Date.now()>=t.ends){if(t.level+1>=t.levels.length){t.running=false;t.completedAt=t.ends;t.remaining=0;changed=true;break}t.level++;t.ends+=t.levels[t.level].seconds*1000;t.remaining=t.levels[t.level].seconds;changed=true}if(changed){save();if(audible)buzz()}}
 function normalizeTournament(t){
   t.rebuy??=t.buy;t.rebuyStack??=t.stack;t.rebuyFee??=t.fee;t.addon??=50;t.addonStack??=15000;
   for(const p of t.players) p.entries.forEach((e,i)=>{e.kind??=i===0?'buyin':'rebuy';e.chips??=t.stack;});
@@ -321,7 +323,7 @@ function updateOverviewClocks(){
     }
   }
 }
-function duplicateLive(id){const original=db.tournaments.find(t=>t.id===id);if(!original)return;modal('Save a tournament copy',`${field('Tournament name','name',original.name.replace(/^Sample · /,'')+' copy')}<p class="muted">Copies the blind schedule and purchase settings. Sample players are excluded from copies. Starts with a fresh clock and no recorded buy-ins or results.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;const copy=JSON.parse(JSON.stringify(original));delete copy.podium;delete copy.deal;delete copy.payment;delete copy.sample;Object.assign(copy,{id:crypto.randomUUID(),name,appliedMinutes:null,tableCount:original.tableCount,finalTable:false,level:0,remaining:copy.levels[0].seconds,running:false,startedAt:null,completedAt:null,finishReason:null,warnedLevel:null,welcomed:false,ends:null,counted:null,createdAt:Date.now(),players:(original.sample?[]:original.players).map(p=>({id:crypto.randomUUID(),name:p.name,chips:0,out:false,entries:[]}))});db.tournaments.push(copy);db.selected=copy.id;dashboard.filter='all';dashboard.search='';view='overview'},'Save tournament')}
+function duplicateLive(id){const original=db.tournaments.find(t=>t.id===id);if(!original)return;modal('Save a tournament copy',`${field('Tournament name','name',original.name.replace(/^Sample · /,'')+' copy')}<p class="muted">Copies the blind schedule and purchase settings. Sample players are excluded from copies. Starts with a fresh clock and no recorded buy-ins or results.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;const copy=JSON.parse(JSON.stringify(original));delete copy.podium;delete copy.deal;delete copy.payment;delete copy.sample;Object.assign(copy,{id:crypto.randomUUID(),name,appliedMinutes:null,tableCount:original.tableCount,finalTable:false,level:0,remaining:copy.levels[0].seconds,running:false,startedAt:null,completedAt:null,finishReason:null,warnedLevel:null,twoMinuteLevel:null,welcomed:false,ends:null,counted:null,createdAt:Date.now(),players:(original.sample?[]:original.players).map(p=>({id:crypto.randomUUID(),name:p.name,chips:0,out:false,entries:[]}))});db.tournaments.push(copy);db.selected=copy.id;dashboard.filter='all';dashboard.search='';view='overview'},'Save tournament')}
 function deleteLive(id){const t=db.tournaments.find(t=>t.id===id);if(!t)return;modal('Delete '+esc(t.name)+'?', '<p>This removes the tournament from the list. You can restore it from Deleted tournaments.</p>',()=>{if(t.running){t.remaining=remaining(t);t.running=false}db.trash??=[];db.trash.push(t);db.tournaments=db.tournaments.filter(x=>x.id!==id);if(db.selected===id)db.selected=null;if(view!=='overview')view='tournaments'},'Delete tournament')}
 function structureRows(rows){return `<div class="tablewrap"><table><thead><tr><th>Level</th><th>Small</th><th>Big</th><th>Ante</th><th>Minutes</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.break?'—':fmt(l.sb)}</td><td>${l.break?'—':fmt(l.bb)}</td><td>${l.break?'—':fmt(l.ante)}</td><td>${l.seconds/60}</td></tr>`).join('')}</tbody></table></div>`}
 function blindLibraryView(){return `<div class="row between"><h2>Saved blind structures</h2><button class="primary" data-new-structure>+ Create structure</button></div><p class="muted">Select a structure to view or edit its levels. Open an existing tournament and choose Refresh blinds to apply saved changes.</p><div class="manager-cards">${BlindLibrary.list().map(s=>`<section class="panel manager-card"><h2>${esc(s.name)}</h2><p>${s.levels.filter(l=>!l.break).length} levels · ${s.levels.filter(l=>l.break).length} breaks<br>${timingLabel(s.timing)}</p><div class="row"><button class="primary" data-edit-structure="${s.id}">View / edit levels</button><button data-copy-structure="${s.id}">Clone & customize</button><button data-delete-structure="${s.id}" ${s.protected?'disabled title="Default templates cannot be deleted"':''}>Delete</button></div></section>`).join('')}</div>${BlindLibrary.all().some(s=>s.deleted)?`<details class="panel manager-card"><summary>Deleted structures · restore</summary>${BlindLibrary.all().filter(s=>s.deleted).map(s=>`<div class="row between"><span>${esc(s.name)}</span><button data-restore-structure="${s.id}">Restore</button></div>`).join('')}</details>`:''}`}
@@ -601,18 +603,64 @@ function speakEvent(t,message){
   if(preferred)line.voice=preferred;
   try{voice.speak(line)}catch{toast('Voice unavailable on this device.')}
 }
+function welcomeText(t){
+  const year=String(t.date||'').slice(0,4);
+  const venue=t.venue?.trim();
+  const host=venue?.match(/^(.+?)[’']s\s+(?:place|home|house)\.?$/i)?.[1];
+  const opening=t.levels.find(l=>!l.break);
+  return [
+    'Welcome, everyone, to the Georgia Study Poker Room'+(/^\d{4}$/.test(year)&&!t.name.includes(year)?' '+year:'')+' poker tournament!',
+    'Today we’re playing '+t.name+(venue?' at '+venue:'')+'.',
+    host?'Thank you, '+host+', for hosting us today!':'A big thank you to our hosts today!',
+    'We’re here to help each other play better poker. Pick one hand to talk through at the break. What did you notice, and what would you do differently?',
+    'Keep it friendly, cheer each other on, and have fun.',
+    'The opening level lasts '+opening.seconds/60+' minutes. '+opening.name+'. Small blind '+opening.sb+'. Big blind '+opening.bb+'.'+(opening.ante?' Big blind ante '+opening.ante+'.':''),
+    (t.rebuyThrough?'Rebuys are allowed through level '+t.rebuyThrough+'. ':'')+'One add-on per player.',
+    'Welcome again, everyone. Shuffle up and deal!'
+  ].join(' ');
+}
+let bellContext;
+function enableBell(){
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return;
+    bellContext??=new Audio();
+    if(bellContext.state==='suspended')bellContext.resume().catch(()=>{});
+  }catch{}
+}
+function buzz(){
+  if(!bellContext||bellContext.state!=='running')return;
+  const ctx=bellContext;
+  for(const offset of [0,.32]){
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+offset;
+    osc.type='square';osc.frequency.value=520;
+    gain.gain.setValueAtTime(0,at);
+    gain.gain.linearRampToValueAtTime(.07,at+.01);
+    gain.gain.linearRampToValueAtTime(0,at+.24);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(at);osc.stop(at+.25);
+  }
+}
 function welcome(t){
   if(t.welcomed||t.level!==0||!t.running)return;
   t.welcomed=true;
-  speakEvent(t,'Welcome to '+t.name+'. Blind levels are '+t.levels[0].seconds/60+' minutes. '+(t.rebuyThrough?'Rebuys are allowed through level '+t.rebuyThrough+'. ':'')+'One add-on per player. Shuffle up and deal!');
+  speakEvent(t,welcomeText(t));
+}
+function warningText(t,left){
+  const next=t.levels.slice(t.level+1).find(l=>!l.break);
+  const timeLeft=left===120?'Two minutes':left===60?'One minute':left+' seconds';
+  return timeLeft+' remaining in '+t.levels[t.level].name+'. '+(next?
+    (t.levels[t.level+1].break?'After the break, ':'Next, ')+next.name+'. Small blind '+next.sb+'. Big blind '+next.bb+'.':'This is the final level.');
 }
 function announceMinute(t){
-  if(!signed||!t.running||t.voiceOff||t.warnedLevel===t.level||remaining(t)>60||remaining(t)<=0||t.levels[t.level].break)return;
-  const next=t.levels.slice(t.level+1).find(l=>!l.break);
-  if(!next)return;
-  t.warnedLevel=t.level;
+  if(!signed||!t.running||t.voiceOff||t.levels[t.level].break)return;
+  const left=remaining(t);
+  if(left>120||left<=0)return;
+  const key=left>60?'twoMinuteLevel':'warnedLevel';
+  if(t[key]===t.level)return;
+  t[key]=t.level;
   save();
-  speakEvent(t,(remaining(t)>=59?'One minute':remaining(t)+' seconds')+' remaining. '+(t.levels[t.level+1].break?'After the break, ':'Next, ')+next.name+'. Small blind '+next.sb+'. Big blind '+next.bb+'.');
+  speakEvent(t,warningText(t,left));
 }
 function rebuyClosed(t){
   return t.rebuyThrough && t.levels.slice(0,t.level+1).filter(l=>!l.break).length+(t.levels[t.level].break?1:0)>t.rebuyThrough;
@@ -631,7 +679,7 @@ function editClock(t){
     <h3>Tournament settings</h3>
     ${field('Rebuys through level (blank for unlimited)','rebuyThrough',t.rebuyThrough||'','number','min="1"',false)}
     <label>Announcements<select name="announcer"><option value="">Automatic · prefer female voice</option><option value="off" ${t.voiceOff?'selected':''}>Off</option>${voices.map(v=>'<option '+(!t.voiceOff&&v.name===t.voiceName?'selected':'')+'>'+esc(v.name)+'</option>').join('')}</select></label>
-    <button type="button" id="test-voice">Test voice</button>`,d=>{
+    <button type="button" id="test-voice">Preview welcome</button> <button type="button" id="test-bell">Test buzzer</button><p class="muted">Warnings at 2 and 1 minutes. Off mutes announcements and buzzer.</p>`,d=>{
     sync(t);
     if(current()!==t||l!==t.levels[t.level]||tournamentStatus(t)==='past'){toast('Clock changed. Reopen the editor.');return}
     const seconds=60*Number(d.get('duration'))+Number(d.get('seconds'));
@@ -643,16 +691,19 @@ function editClock(t){
     if(seconds!==left){
       l.seconds=Math.max(l.seconds,seconds);l.localTime=true;t.remaining=seconds;
       t.ends=t.running?Date.now()+seconds*1000:null;
+      if(seconds>120)delete t.twoMinuteLevel;
       if(seconds>60)delete t.warnedLevel;
     }
     t.rebuyThrough=+d.get('rebuyThrough')||null;
     t.voiceName=d.get('announcer');t.voiceOff=t.voiceName==='off';
     if(t.voiceOff)window.speechSynthesis?.cancel();
   },'Save changes');
+  $('#test-bell').onclick=()=>{enableBell();setTimeout(buzz,120)};
   $('#test-voice').onclick=()=>{
     const voiceName=$('#modal [name=announcer]').value;
     if(!window.speechSynthesis||voiceName==='off')return toast('Voice unavailable or off.');
-    speakEvent({voiceName},'Welcome to '+t.name+'. Shuffle up and deal!');
+    window.speechSynthesis.cancel();
+    speakEvent({voiceName},welcomeText({...t,rebuyThrough:+$('#modal [name=rebuyThrough]').value||null}));
   };
 }
 function finishEvent(t){
@@ -1047,7 +1098,7 @@ function refreshBlinds(t){
   $(selectId).onchange=preview;
   preview();
 }
-function action(a,confirmed=false){let t=current();if(a==='settlement'&&t)return openSettlement(t);if(t&&signed&&(a==='schedule'||a==='edit-tournament'))return scheduleTournament(t,a==='edit-tournament');if(t&&a==='move-player')return seatDialog(t);if(t&&(a==='draw-tables'||a==='merge-tables'))return tableDialog(t,a==='merge-tables');if(a==='refresh-blinds'&&t)return refreshBlinds(t);if(a==='live-entry'&&t)return liveEntry(t);if(a==='logout'){signed=false;sessionStorage.removeItem('gspr.admin');render()}if(a==='create'){view='create';render();return}if(a==='custom-create')return createLiveTournament();if(a==='demo'){const x={id:crypto.randomUUID(),name:'Sunday Deepstack · Demo',venue:'Georgia Study Poker Room',date:new Date().toLocaleDateString('en-CA'),buy:100,fee:10,stack:20000,minutes:20,every:4,breakmin:10,players:[],level:2,running:false,remaining:14*60+32};x.levels=structure(20,4,10);['Alex Morgan','Jordan Lee','Sam Parker','Casey Williams','Taylor Brooks','Jamie Chen','Riley Davis','Chris Patel'].forEach((name,i)=>x.players.push({id:crypto.randomUUID(),name,chips:[42000,31000,25000,20000,18000,14000,10000,0][i],out:i===7,entries:[{buy:100,fee:10,paid:i!==5,at:Date.now()}]}));db.tournaments.push(x);db.selected=x.id;save();render()}if(a==='timer'){if(!t)return toast('Open a tournament first.');timerReturnView=view;timerMode=true;tv=false;view='timer';render();return}if(a==='timer-display'){tv=!tv;render();return}if(a==='timer-structure'){if(t)modal('Blind schedule · '+esc(t.structureName||t.name),structureRows(t.levels),()=>{},'Done');return}if(a==='tv'){timerReturnView=view;timerMode=false;if(!t)return toast('Create a tournament first.');tv=true;view='overview';render();document.documentElement.requestFullscreen?.().catch(()=>{})}if(a==='exit-tv'){tv=false;timerMode=false;view=timerReturnView;if(document.fullscreenElement)document.exitFullscreen();render();return}if(!t)return;if(a==='duplicate')return duplicateLive(t.id);if(a==='finish')return finishEvent(t);if(a==='current-structure'){view='tournament-structure';render();return}if(a==='save-structure')return editBlindStructure(null,false,{name:t.name+' structure',levels:t.levels,timing:t.timing});normalizeTournament(t);if(a==='purchase-settings')return purchaseSettings(t);if(a==='chip-counts')return chipCounts(t);if(a==='show-stacks'){t.showStacks=!t.showStacks;save();render();return}if(a==='toggle'){if(!signed||tournamentStatus(t)==='past')return;if(t.running){t.remaining=remaining(t);t.running=false}else{if(!t.remaining&&t.level===t.levels.length-1)return toast('The blind structure is complete.');delete t.podium;t.completedAt=null;t.startedAt??=Date.now();t.ends=Date.now()+t.remaining*1000;t.running=true;welcome(t)}save();render()}if(a==='next')return levelDialog(t);if(a==='select-players'){modal('Select players',playerSelection(t),d=>{const before=t.players.length;registerSelectedPlayers(t,d);if(!tv&&!timerMode)view='event';const added=t.players.length-before;toast(added+' new '+(added===1?'player':'players')+' registered · '+t.players.length+' total')},'Register players');bindPlayerSelection();return}if(a==='add'){modal('Add a player',`<button type="button" id="pick-saved">Select players from saved list</button>${tablePicker(t)}${field('Player name','name','','text','maxlength="60" placeholder="Full name"')}<label class="choice"><input type="checkbox" name="buyin" value="default" checked>Buy-in · ${money(t.buy)} + ${money(t.fee)} fee · ${fmt(t.stack)} chips</label><label>Payment status<select name="paid"><option value="yes">Paid</option><option value="no">Pending</option></select></label><p class="muted">Uses tournament setup. Rebuys and the optional add-on are tracked separately.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('This player exists. Use Manage to add a rebuy.');return false}if(!t.sample)rememberPlayer(name);t.players.push({id:crypto.randomUUID(),name,table:selectedTable(t,d),chips:d.get('buyin')?t.stack:0,out:false,entries:d.get('buyin')?[purchase(t,'buyin',d.get('paid')==='yes')]:[]})},'Add player');$('#pick-saved').onclick=()=>{$('#modal').close();action('select-players')};return}if(a==='edit-level')return editClock(t)}
+function action(a,confirmed=false){if(signed&&['toggle','next','timer','tv','timer-display'].includes(a))enableBell();let t=current();if(a==='settlement'&&t)return openSettlement(t);if(t&&signed&&(a==='schedule'||a==='edit-tournament'))return scheduleTournament(t,a==='edit-tournament');if(t&&a==='move-player')return seatDialog(t);if(t&&(a==='draw-tables'||a==='merge-tables'))return tableDialog(t,a==='merge-tables');if(a==='refresh-blinds'&&t)return refreshBlinds(t);if(a==='live-entry'&&t)return liveEntry(t);if(a==='logout'){signed=false;sessionStorage.removeItem('gspr.admin');render()}if(a==='create'){view='create';render();return}if(a==='custom-create')return createLiveTournament();if(a==='demo'){const x={id:crypto.randomUUID(),name:'Sunday Deepstack · Demo',venue:'Georgia Study Poker Room',date:new Date().toLocaleDateString('en-CA'),buy:100,fee:10,stack:20000,minutes:20,every:4,breakmin:10,players:[],level:2,running:false,remaining:14*60+32};x.levels=structure(20,4,10);['Alex Morgan','Jordan Lee','Sam Parker','Casey Williams','Taylor Brooks','Jamie Chen','Riley Davis','Chris Patel'].forEach((name,i)=>x.players.push({id:crypto.randomUUID(),name,chips:[42000,31000,25000,20000,18000,14000,10000,0][i],out:i===7,entries:[{buy:100,fee:10,paid:i!==5,at:Date.now()}]}));db.tournaments.push(x);db.selected=x.id;save();render()}if(a==='timer'){if(!t)return toast('Open a tournament first.');timerReturnView=view;timerMode=true;tv=false;view='timer';render();return}if(a==='timer-display'){tv=!tv;render();return}if(a==='timer-structure'){if(t)modal('Blind schedule · '+esc(t.structureName||t.name),structureRows(t.levels),()=>{},'Done');return}if(a==='tv'){timerReturnView=view;timerMode=false;if(!t)return toast('Create a tournament first.');tv=true;view='overview';render();document.documentElement.requestFullscreen?.().catch(()=>{})}if(a==='exit-tv'){tv=false;timerMode=false;view=timerReturnView;if(document.fullscreenElement)document.exitFullscreen();render();return}if(!t)return;if(a==='duplicate')return duplicateLive(t.id);if(a==='finish')return finishEvent(t);if(a==='current-structure'){view='tournament-structure';render();return}if(a==='save-structure')return editBlindStructure(null,false,{name:t.name+' structure',levels:t.levels,timing:t.timing});normalizeTournament(t);if(a==='purchase-settings')return purchaseSettings(t);if(a==='chip-counts')return chipCounts(t);if(a==='show-stacks'){t.showStacks=!t.showStacks;save();render();return}if(a==='toggle'){if(!signed||tournamentStatus(t)==='past')return;if(t.running){t.remaining=remaining(t);t.running=false}else{if(!t.remaining&&t.level===t.levels.length-1)return toast('The blind structure is complete.');delete t.podium;t.completedAt=null;t.startedAt??=Date.now();t.ends=Date.now()+t.remaining*1000;t.running=true;welcome(t)}save();render()}if(a==='next')return levelDialog(t);if(a==='select-players'){modal('Select players',playerSelection(t),d=>{const before=t.players.length;registerSelectedPlayers(t,d);if(!tv&&!timerMode)view='event';const added=t.players.length-before;toast(added+' new '+(added===1?'player':'players')+' registered · '+t.players.length+' total')},'Register players');bindPlayerSelection();return}if(a==='add'){modal('Add a player',`<button type="button" id="pick-saved">Select players from saved list</button>${tablePicker(t)}${field('Player name','name','','text','maxlength="60" placeholder="Full name"')}<label class="choice"><input type="checkbox" name="buyin" value="default" checked>Buy-in · ${money(t.buy)} + ${money(t.fee)} fee · ${fmt(t.stack)} chips</label><label>Payment status<select name="paid"><option value="yes">Paid</option><option value="no">Pending</option></select></label><p class="muted">Uses tournament setup. Rebuys and the optional add-on are tracked separately.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('This player exists. Use Manage to add a rebuy.');return false}if(!t.sample)rememberPlayer(name);t.players.push({id:crypto.randomUUID(),name,table:selectedTable(t,d),chips:d.get('buyin')?t.stack:0,out:false,entries:d.get('buyin')?[purchase(t,'buyin',d.get('paid')==='yes')]:[]})},'Add player');$('#pick-saved').onclick=()=>{$('#modal').close();action('select-players')};return}if(a==='edit-level')return editClock(t)}
 function manage(id,confirmed=false,intent=''){
   const t=normalizeTournament(current()),p=t.players.find(p=>p.id===id);let entries=p.entries.map(e=>({...e})),deletePlayer=false;
   modal('Manage '+esc(p.name),`${field('Player name','name',p.name,'text','maxlength="60"')}${field('Current chip count','chips',p.chips,'number','min="0"')}<label>Player status<select name="status"><option value="active" ${!p.out?'selected':''}>Playing</option><option value="out" ${p.out?'selected':''}>Eliminated</option></select></label><div class="purchase-grid"><div><h3>Buy-in</h3><label class="choice"><input type="checkbox" id="buyin-toggle" ${entries.some(e=>e.kind==='buyin')?'checked':''}>Initial entry</label><small id="initial-summary"></small></div><div><h3>Rebuys</h3><div class="row counter"><button type="button" id="entry-minus" aria-label="Remove rebuy">−</button><strong id="entry-count" aria-live="polite"></strong><button type="button" id="entry-plus" aria-label="Add rebuy">+</button></div><small>${money(t.rebuy)} · ${fmt(t.rebuyStack)} chips each</small></div><div><h3>One add-on</h3><label class="choice"><input type="checkbox" name="addon" id="addon-toggle">Select add-on</label><small>${money(t.addon)} · ${fmt(t.addonStack)} chips<br>One per player · select at add-on break</small></div></div><div id="purchase-total" class="demo" aria-live="polite"></div><h3>Purchase ledger</h3><div id="entry-ledger"></div><p class="muted">Changes apply on Save. Rebuys add chips; removing a purchase subtracts its issued chips, down to zero. Elimination retains the player’s buy-ins in the prize pool.</p>${canRemoveRegistration(t)?'<button type="button" id="remove-player" class="ghost">Remove registration and purchases</button>':''}<div id="entry-warning" class="error" role="status"></div>`,d=>{
