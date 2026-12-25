@@ -61,6 +61,7 @@ test('admin can swap seats, skip blinds, finish and save all payout methods',asy
       await expect(page.locator('#total')).toContainText('100% of 100%');
     }
     await click('.settlement [type=submit]');
+    await page.click('.settlement [data-confirm]');
     await expect(page.locator('.settlement [data-export]')).toBeVisible();
     expect((await read()).deal.mode).toBe(mode);
     const totals=await page.evaluate(()=>settlementData(current(),current().podium).prizes);

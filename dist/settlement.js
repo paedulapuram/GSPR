@@ -51,7 +51,12 @@ function settlementData(t, places = [], deal=t.deal) {
     ladder.every(v=>Number.isFinite(v)&&v>0)&&Math.abs(ladder.reduce((a,b)=>a+b,0)-100)<1e-7;
   const unique=places.length>0&&new Set(places).size===places.length&&places.every(id=>eligible.some(r=>r.id===id));
   let shares=[],error='';
-  if(mode==='equal'){
+  const amounts=deal?.amounts||[];
+  if(mode==='amount'){
+    if(!unique||amounts.length!==places.length||!amounts.every(n=>Number.isSafeInteger(n)&&n>0)||amounts.reduce((a,b)=>a+b,0)!==pool)
+      error='Select distinct players and allocate the exact prize pool in dollars.';
+    else shares=amounts.map(n=>100*n/pool);
+  }else if(mode==='equal'){
     if(unique)shares=places.map(()=>100/places.length);
   }else if(!good)error='Enter positive prize percentages totaling 100%.';
   else if(mode==='icm'){
@@ -62,18 +67,34 @@ function settlementData(t, places = [], deal=t.deal) {
       if(!shares.length)error='Update stacks first. Every active player needs a positive stack.';
     }
   }else if(mode==='percent')shares=ladder;
+  const food=deal?.food;
+  let bill=0,participants=0;
+  for(const r of rows){
+    const entry=food?.find(x=>x.id===r.id);
+    r.foodPaid=entry?.paid??0;
+    r.sharing=!!entry?.sharing;
+    if(!Number.isSafeInteger(r.foodPaid)||r.foodPaid<0)error='Enter valid food purchases.';
+    bill+=r.foodPaid;
+    if(r.sharing)participants++;
+  }
+  if(food&&(!Number.isSafeInteger(bill)||bill<=0||!participants))error='Enter food purchases and select at least one person to share the bill.';
+  let extra=participants?bill%participants:0;
+  for(const r of rows){
+    r.foodShare=r.sharing?Math.floor(bill/participants)+(extra-- > 0?1:0):0;
+    r.adjustment=r.foodPaid-r.foodShare;
+  }
   const valid=unique&&shares.length===places.length&&!error;
   if(!valid&&!error)error='Choose a different player for each payout.';
-  const prizes=valid?allocateCents(pool,shares):[];
+  const prizes=valid?(mode==='amount'?amounts:allocateCents(pool,shares)):[];
   for(const r of rows){
     r.place=valid?places.indexOf(r.id)+1:0;
     r.prize=prizes[r.place-1]||0;
     r.net=r.prize-r.cost;
-    r.due=r.net+r.paid;
+    r.due=r.net+r.paid+r.adjustment;
   }
   const receive=rows.reduce((n,r)=>n+Math.max(0,r.due),0);
   const collect=rows.reduce((n,r)=>n+Math.max(0,-r.due),0);
-  return {mode,active,ladder,error,rows,eligible,valid,shares,prizes,receive,collect,sum,pool,unallocated:pool-sum('prize')};
+  return {bill,participants,mode,active,ladder,error,rows,eligible,valid,shares,prizes,receive,collect,sum,pool,unallocated:pool-sum('prize')};
 }
 
 function openSettlement(t){
@@ -85,10 +106,10 @@ function openSettlement(t){
   dialog.className='settlement';
   document.body.append(dialog);
   dialog.onclose=()=>{dialog.remove();if(view==='overview'&&!tv)render()};
-  const cash=n=>money(n/100);
+  const cash=n=>'$'+(n/100).toLocaleString('en-US',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2});
   const signedCash=n=>n<0?'−'+cash(-n):cash(n);
   const query=sel=>dialog.querySelector(sel);
-  const data=settlementData(t,t.podium);
+  let data=settlementData(t,t.podium);
   const title=`<div class="row between"><div><small>GSPR · COMPLETED ${esc(t.finishReason||"")}</small><h2>${esc(t.name)} · Settlement</h2></div><button type="button" data-close>Close</button></div>`;
   const closeButton=()=>query('[data-close]').onclick=()=>dialog.close();
   function choose(){
@@ -97,12 +118,13 @@ function openSettlement(t){
     const starting=active.slice().sort((a,b)=>b.end-a.end).map(r=>r.id);
     const chosen=t.podium?.slice()||starting;
     const fixed=t.deal?.mode==='standard'||!t.deal;
-    let method=fixed?'standard':t.deal.mode==='icm'?'icm':'custom';
+    let method=fixed?'standard':t.deal.mode==='amount'?'amount':t.deal.mode==='icm'?'icm':'custom';
     const fixedIds=fixed?chosen.slice():starting.slice();
     const customIds=chosen.slice();
     const values=t.deal?.mode==='percent'?data.ladder.slice():standard.slice();
+    const dollars=(t.deal?.amounts||[]).map(n=>(n/100).toFixed(2));
     const icmDefault=active.length>=3?[50,30,20]:active.length===2?[60,40]:[100];
-    const methods=[['standard','Finishing positions',standard.join('% / ')+'%'],['custom','Player percentages','Custom or equal split'],['icm','ICM','By remaining stacks']];
+    const methods=[['standard','Finishing positions',standard.join('% / ')+'%'],['custom','Player percentages','Custom or equal split'],['amount','Specific amounts','Exact dollars per player'],['icm','ICM','By remaining stacks']];
     dialog.innerHTML=title+`<h3>Split the ${cash(data.pool)} prize pool</h3>
     <form><div class="deal-options" role="group" aria-label="Choose one payout method">
     ${methods.map(([id,name,hint])=>`<label><input type="checkbox" name="payout" value="${id}" ${id===method?'checked':''}><span>${name}<small>${hint}</small></span></label>`).join('')}</div>
@@ -110,13 +132,24 @@ function openSettlement(t){
     <label class="equal-option"><input type="checkbox" name="equal" ${t.deal?.mode==='equal'?'checked':''}> Divide equally</label></div>
     <label id="ladder">Remaining prize percentages in order<input name="ladder" value="${esc((method==='icm'?data.ladder:icmDefault).join(', '))}"></label>
     <p class="muted" id="help"></p><div id="winners"></div><strong id="total"></strong>
-    <div id="projection" aria-live="polite"></div><div role="alert" class="warn"></div>
-    <button class="primary" type="submit">Save &amp; generate settlement</button></form>`;
+    <section id="food-panel">
+    <label class="equal-option"><input type="checkbox" name="food" ${t.deal?.food?'checked':''}> Include food bill</label>
+    <div id="food-fields">
+      <p>Enter what each buyer spent. Check everyone sharing the food, including buyers who ate. Extra cents go to the first checked players in roster order.</p>
+      <div class="food-line"><b>Share · Player</b><b>Spent ($)</b><b>Adjustment</b></div>
+      ${data.rows.map(r=>`<div class="food-line"><label><input type="checkbox" name="sharing" value="${esc(r.id)}" ${(t.deal?.food?r.sharing:r.entered)?'checked':''}>${esc(r.name)}</label>
+      <input aria-label="Food paid by ${esc(r.name)}" type="number" min="0" step="0.01" name="foodPaid" placeholder="0.00" value="${r.foodPaid?(r.foodPaid/100).toFixed(2):''}">
+      <b data-adjust></b></div>`).join('')}
+      <p id="food-summary"></p>
+    </div></section>
+    <div id="projection"  aria-live="polite"></div><div role="alert" class="warn"></div>
+    <button class="primary" type="submit">Preview settlement</button></form>`;
     closeButton();
     const form=query('form'),f=form.elements;
     f.count.value=String(Math.max(1,t.podium?.length||chosen.length||standard.length));
     let draft;
     function refresh(){
+      const amounts=method==='amount';
       const custom=method==='custom',equal=custom&&f.equal.checked;
       const mode=equal?'equal':custom?'percent':method;
       const places=new FormData(form).getAll('place');
@@ -126,7 +159,29 @@ function openSettlement(t){
       query('#total').textContent=equal?'Equal split · '+(100/places.length).toFixed(3)+'% each':
         'Total · '+(Number.isFinite(total)?+total.toFixed(6):'—')+'% of 100%';
       const deal={mode,ladder,...(mode==='icm'?{selectedOnly:true}:{})};
+      const entries=new FormData(form);
+      const toCents=value=>Math.round(Number(value)*100);
+      if(amounts){
+        deal.amounts=entries.getAll('dollars').map(toCents);
+        query('#total').textContent='Allocated '+cash(deal.amounts.reduce((a,b)=>a+b,0))+' of '+cash(data.pool);
+      }
+      const food=f.food.checked;
+      query('#food-fields').hidden=!food;
+      const payments=query('#food-fields').querySelectorAll('[name=foodPaid]');
+      payments.forEach(input=>input.disabled=!food);
+      if(food){
+        const sharing=new Set(entries.getAll('sharing'));
+        deal.food=data.rows.map((r,i)=>({id:r.id,sharing:sharing.has(r.id),paid:toCents(payments[i].value)}));
+      }
       draft=settlementData(t,places,deal);
+      if(food){
+        const shares=draft.rows.filter(r=>r.sharing).map(r=>r.foodShare);
+        query('#food-summary').textContent='Bill '+cash(draft.bill)+' · '+draft.participants+' sharing'+(shares.length?' · '+[...new Set(shares)].map(cash).join(' or ')+' each':'');
+        form.querySelectorAll('[data-adjust]').forEach((el,i)=>{
+          const n=draft.rows[i].adjustment;
+          el.textContent=(n>0?'+':'')+signedCash(n);
+        });
+      }
       draft.deal=deal;draft.places=places;
       query('[role=alert]').textContent=draft.error;
       query('[type=submit]').disabled=!draft.valid;
@@ -136,17 +191,18 @@ function openSettlement(t){
       }).join(''):'';
     }
     function rebuild(){
-      const custom=method==='custom',icm=method==='icm';
+      const amounts=method==='amount',custom=method==='custom'||amounts,icm=method==='icm';
+      f.equal.closest('label').hidden=amounts;
       query('#custom-controls').hidden=!custom;
       query('#ladder').hidden=!icm;
       query('#help').textContent=icm?'Select the active players in the deal. Excluded players receive zero. Verify stacks and remaining prizes.'+
         (data.sum('delta')?' Warning: ending stacks differ from purchases by '+fmt(data.sum('delta'))+' chips.':''):
-        custom?(f.equal.checked?'Select everyone in the chop. Extra cents go in selection order.':'Pick each player once and enter their percentage. Shares must total 100%.'):
+        amounts?'Enter the exact dollar payout for each recipient.':custom?(f.equal.checked?'Select everyone in the chop. Extra cents go in selection order.':'Pick each player once and enter their percentage. Shares must total 100%.'):
         'Confirm the official finishing order. Initial suggestions use stack size.';
       const n=icm?0:custom?+f.count.value:standard.length;
       const selected=custom?customIds:fixedIds;
       query('#winners').innerHTML=icm?active.map(r=>`<label class="choice"><input type="checkbox" name="place" value="${esc(r.id)}" ${t.deal?.mode!=='icm'||chosen.includes(r.id)?'checked':''}>${esc(r.name)} · ${fmt(r.end)} chips</label>`).join(''):Array.from({length:n},(_,i)=>`<div class="deal-player"><label>${custom?'Recipient '+(i+1):['1st','2nd','3rd'][i]+' place · '+standard[i]+'%'}<select required name="place"><option value="">Select player</option>${data.eligible.map(r=>`<option value="${esc(r.id)}" ${selected[i]===r.id?'selected':''}>${esc(r.name)} · ${fmt(r.end)} chips</option>`).join('')}</select></label>
-      ${custom&&!f.equal.checked?`<label>Share %<input type="number" required min="0" max="100" step="any" name="share" value="${esc(values[i]??'')}"></label>`:''}</div>`).join('');
+      ${amounts?`<label>Prize $<input type="number" name="dollars" required min="0.01" step="0.01" value="${esc(dollars[i]??'')}"></label>`:custom&&!f.equal.checked?`<label>Share %<input type="number" required min="0" max="100" step="any" name="share" value="${esc(values[i]??'')}"></label>`:''}</div>`).join('');
       refresh();
     }
     form.querySelectorAll('[name=payout]').forEach(box=>box.onchange=()=>{
@@ -156,9 +212,11 @@ function openSettlement(t){
     });
     f.count.onchange=f.equal.onchange=rebuild;
     f.ladder.oninput=refresh;
+    query('#food-panel').oninput=refresh;
     query('#winners').oninput=()=>{
       const entries=new FormData(form);
-      if(method!=='icm')Object.assign(method==='custom'?customIds:fixedIds,entries.getAll('place'));
+      if(method!=='icm')Object.assign(method==='standard'?fixedIds:customIds,entries.getAll('place'));
+      Object.assign(dollars,entries.getAll('dollars'));
       Object.assign(values,entries.getAll('share'));
       refresh();
     };
@@ -169,27 +227,52 @@ function openSettlement(t){
       }
       refresh();
       if(!draft.valid)return;
-      t.podium=draft.places;t.deal=draft.deal;
-      save();sheet();
+      const previous=[...dialog.childNodes];
+      const scroll=dialog.scrollTop;
+      const snapshot=JSON.stringify(t);
+      sheet(draft);
+      query('[data-edit]').onclick=()=>{
+        dialog.replaceChildren(...previous);
+        dialog.scrollTop=scroll;
+      };
+      query('[data-confirm]').onclick=()=>{
+        if(!db.tournaments.includes(t)||JSON.stringify(t)!==snapshot){
+          query('[data-confirm]').disabled=true;
+          query('[data-preview]').textContent='Tournament changed. Close and reopen settlement.';
+          return;
+        }
+        t.podium=draft.places;t.deal=draft.deal;
+        save();data=settlementData(t,t.podium);sheet();
+      };
     };
     rebuild();
   }
-  function sheet(){
-    const d=settlementData(t,t.podium), sum=d.sum;
-    const columns=['Player','Place','Buy-in','Rebuys','Rebuy cost','Add-on','Fees','Total cost','Paid','Chips bought','Chips left','Net chips','Chip value Δ','Prize','Net result','Settlement'];
-    const cells=r=>[r.name,r.place?(d.mode==='percent'?r.place:d.mode==='equal'?'Chop':'ICM'):'—',cash(r.initial),r.rebuys,cash(r.rebuy),cash(r.addon),cash(r.fees),cash(r.cost),cash(r.paid),fmt(r.bought),fmt(r.end),fmt(r.delta),signedCash(r.chipValue),cash(r.prize),signedCash(r.net),r.due>0?'Receive '+cash(r.due):r.due<0?'Owe '+cash(-r.due):'Settled'];
-    const totals=['Totals','',cash(sum('initial')),sum('rebuys'),cash(sum('rebuy')),cash(sum('addon')),cash(sum('fees')),cash(sum('cost')),cash(sum('paid')),fmt(sum('bought')),fmt(sum('end')),fmt(sum('delta')),signedCash(sum('chipValue')),cash(sum('prize')),signedCash(sum('net')),''];
-    const lines=d.rows.sort((a,b)=>(a.place||Infinity)-(b.place||Infinity)).map(cells);
+  function sheet(preview){
+    const d=preview||data, sum=d.sum;
+    const method=d.mode==='amount'?'Specific amounts':d.mode==='icm'?'ICM ('+d.ladder.join(' / ')+'%)':d.mode==='equal'?'Equal chop':(preview?.deal||t.deal)?.mode==='standard'?'Finishing positions':'Percentages';
+    const balance=r=>r.due>0?'Receive '+cash(r.due):r.due<0?'Owe '+cash(-r.due):'Settled';
+    const columns=['Player','Place','Buy-in','Rebuys','Rebuy cost','Add-on','Fees','Total cost','Paid','Chips bought','Chips left','Net chips','Chip value Δ','Prize','Poker net','Food paid','Food share','Food adjustment','Settlement'];
+    const cells=r=>[r.name,r.place?(d.mode==='percent'?r.place:d.mode==='equal'?'Chop':d.mode==='amount'?'Fixed':'ICM'):'—',cash(r.initial),r.rebuys,cash(r.rebuy),cash(r.addon),cash(r.fees),cash(r.cost),cash(r.paid),fmt(r.bought),fmt(r.end),fmt(r.delta),signedCash(r.chipValue),cash(r.prize),signedCash(r.net),cash(r.foodPaid),cash(r.foodShare),signedCash(r.adjustment),balance(r)];
+    const totals=['Totals','',cash(sum('initial')),sum('rebuys'),cash(sum('rebuy')),cash(sum('addon')),cash(sum('fees')),cash(sum('cost')),cash(sum('paid')),fmt(sum('bought')),fmt(sum('end')),fmt(sum('delta')),signedCash(sum('chipValue')),cash(sum('prize')),signedCash(sum('net')),cash(sum('foodPaid')),cash(sum('foodShare')),signedCash(sum('adjustment')),''];
+    const ordered=d.rows.slice().sort((a,b)=>(a.place||Infinity)-(b.place||Infinity));
+    const lines=ordered.map(cells);
     const row=(values,tag='td')=>'<tr>'+values.map(v=>`<${tag}>${esc(v)}</${tag}>`).join('')+'</tr>';
     const reconciliation='Collected '+cash(sum('paid'))+' + to collect '+cash(d.collect)+' = to pay '+cash(d.receive)+' + fees '+cash(sum('fees'))+' + unallocated '+cash(d.unallocated);
-    dialog.innerHTML=title+`<div class="settle-grid">${[['Prize pool',cash(d.pool)],['Chips purchased',fmt(sum('bought'))],['Chips left',fmt(sum('end'))],['To pay / collect',cash(d.receive)+' / '+cash(d.collect)]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>
-      <h3>In the money · ${d.mode==='icm'?'ICM ('+d.ladder.join(' / ')+'%)':d.mode==='equal'?'Equal chop':'Percentages'}</h3><div class="settle-grid">${d.rows.filter(r=>r.place).map(r=>`<div><small>${d.mode==='percent'?'#'+r.place+' · ':''}${+d.shares[r.place-1].toFixed(3)}%</small><strong>${esc(r.name)} · ${cash(r.prize)}</strong></div>`).join('')}</div>
+    dialog.innerHTML=title+`${preview?'<h3 data-preview>Preview · Not saved</h3>':''}<div class="settle-grid">${[['Prize pool',cash(d.pool)],['Chips purchased',fmt(sum('bought'))],['Chips left',fmt(sum('end'))],['To pay / collect',cash(d.receive)+' / '+cash(d.collect)]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>
+      <h3>In the money · ${method}</h3><div class="settle-grid">${ordered.filter(r=>r.place).map(r=>`<div><small>${d.mode==='percent'?'#'+r.place+' · ':''}${+d.shares[r.place-1].toFixed(3)}%</small><strong>${esc(r.name)} · ${cash(r.prize)}</strong></div>`).join('')}</div>
       ${d.unallocated?'<p class="warn">Fewer than three entrants. Unfilled prize shares remain unallocated. Review before paying.</p>':''}
       ${sum('delta')?'<p class="warn">Ending stacks differ from chips purchased by '+fmt(sum('delta'))+' chips. Check final counts under Update stacks.</p>':''}
-      <div class="row between"><h3>Player settlement sheet</h3><div class="row"><button data-edit>Change payout method</button><button data-print>Print / PDF</button><button class="primary" data-export>Export CSV</button></div></div>
+      ${d.bill?`<h3>Food bill · ${cash(d.bill)} shared by ${d.participants}</h3><p>Food adjustment = amount spent − individual share. A credit reduces what a player owes or increases what they receive.</p>`:''}
+      <h3>Final balances</h3><div class="settle-grid">${ordered.map(r=>`<div><b>${esc(r.name)}</b><strong>${balance(r)}</strong>${d.bill?`<small>Food paid ${cash(r.foodPaid)} · Share ${cash(r.foodShare)} · Adjustment ${signedCash(r.adjustment)}</small>`:''}</div>`).join('')}</div>
+      <div class="row between"><h3>Player settlement sheet</h3><div class="row">${preview?'':'<button data-edit>Edit settlement</button><button data-print>Print / PDF</button><button class="primary" data-export>Export CSV</button>'}</div></div>
       <div class="tablewrap"><table><thead>${row(columns,'th')}</thead><tbody>${lines.map(l=>row(l)).join('')}</tbody><tfoot>${row(totals)}</tfoot></table></div>
-      <p>${reconciliation}</p><small>Net result = prize − purchases and fees. Settlement subtracts only unpaid costs and assumes no prizes have been paid yet. Chip value uses ${cash(Math.round(t.buy*100))} per ${fmt(t.stack)} chips for comparison only. It is excluded from payouts.</small>`;
+      <p>${reconciliation}</p><small>Poker net = prize − purchases and fees. Settlement includes the food adjustment, subtracts only unpaid costs and assumes no prizes have been paid yet. Chip value uses ${cash(Math.round(t.buy*100))} per ${fmt(t.stack)} chips for comparison only. It is excluded from payouts.</small>`;
     closeButton();
+    dialog.scrollTop=0;
+    if(preview){
+      dialog.insertAdjacentHTML('beforeend','<div class="row between preview-actions"><button data-edit>Back to edit</button><button class="primary" data-confirm>Confirm settlement</button></div>');
+      return;
+    }
     query('[data-edit]').onclick=choose;
     query('[data-print]').onclick=()=>window.print();
     query('[data-export]').onclick=()=>{
@@ -198,7 +281,7 @@ function openSettlement(t){
         if(typeof v==='string'&&/^\s*[=+@-]/.test(s))s="'"+s;
         return '"'+s.replaceAll('"','""')+'"';
       };
-      const csv=[[t.name],['Finish reason',t.finishReason||''],['Method',d.mode,d.mode==='equal'?'Equal shares':d.ladder.join(' / ')+'%'],columns,...lines,totals,[reconciliation]].map(line=>line.map(quote).join(',')).join('\r\n');
+      const csv=[[t.name],['Finish reason',t.finishReason||''],['Method',method],['Food bill',cash(d.bill),'Participants',d.participants],columns,...lines,totals,[reconciliation]].map(line=>line.map(quote).join(',')).join('\r\n');
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
       a.download='GSPR-settlement-'+t.id+'.csv';a.click();

@@ -37,3 +37,15 @@ dialog.settlement:has(form){max-width:620px}
 .settlement .deal-player input{width:96px}
 .settlement #total{color:var(--green)}
 @media(max-width:620px){.settlement .deal-options,.settlement #custom-controls{grid-template-columns:1fr}.settlement .deal-options label{padding:9px}.settlement .deal-player input{width:80px}.settlement .deal-player select{width:100%}}
+.settlement [hidden]{display:none!important}
+.settlement #food-panel{border-block:1px solid #456157;padding:14px 0}
+.settlement .food-line{display:grid;grid-template-columns:minmax(0,1fr) 100px 110px;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #33443e;font-size:16px}
+.settlement .food-line label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;margin:0}
+.settlement .food-line input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--green)}
+.settlement .food-line input[type=number]{min-width:0;width:100%;padding:8px;font-size:16px}
+.settlement .food-line b:last-child{text-align:right;overflow-wrap:anywhere}
+.settlement #food-summary,.settlement [data-adjust]{color:var(--green)}
+.settlement .preview-actions{margin-top:20px;padding:16px 0}
+@media(min-width:621px){.settlement .deal-options{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.settlement .food-line{grid-template-columns:minmax(0,1fr) 76px 80px;gap:4px;font-size:13px}.settlement .food-line label{font-size:14px}}
+@media print{.settlement :is(td,th){font-size:7pt;padding:3px;white-space:normal;overflow-wrap:anywhere}.settlement table{min-width:0;width:100%}.settle-grid>div{break-inside:avoid}}

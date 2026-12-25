@@ -31,3 +31,21 @@ assert.deepEqual(icm.prizes,[45000,27000,18000]);
 assert.equal(calculate(t,places,{mode:'icm',ladder:[50,30,20]}).unallocated,0);
 assert(!calculate(t,places.slice(1),{mode:'icm',ladder:[60,40]}).valid);
 assert.deepEqual(calculate({...t,players:t.players.slice(0,2)},['0','1'],{mode:'icm',ladder:[60,40]}).prizes,[21000,19000]);
+
+const food=t.players.map(({id},i)=>({id,sharing:i<3,paid:[15000,4000][i]||0}));
+for(const mode of ['standard','percent','equal','icm','amount']){
+  const deal={mode,ladder:[50,30,20],amounts:[40000,35000,15000]};
+  const before=calculate(t,places,deal);
+  const after=calculate(t,places,{...deal,food});
+  assert(after.valid);
+  assert.deepEqual(after.prizes,before.prizes);
+  assert.deepEqual(after.rows.map(r=>r.foodShare),[6334,6333,6333,0,0,0]);
+  assert.deepEqual(after.rows.map((r,i)=>r.due-before.rows[i].due),[8666,-2333,-6333,0,0,0]);
+  assert.equal(after.sum('adjustment'),0);
+  assert.equal(after.sum('paid')+after.collect,after.receive+after.sum('fees'));
+}
+assert(!calculate(t,places,{mode:'amount',amounts:[40000,35000,14999]}).valid);
+assert(!calculate(t,places,{mode:'standard',food:food.map(x=>({...x,sharing:false}))}).valid);
+const buyerOnly=calculate(t,places,{mode:'standard',food:food.map(x=>({...x,sharing:x.id==='1'}))});
+assert.equal(buyerOnly.rows[0].adjustment,15000);
+assert.equal(buyerOnly.rows[1].adjustment,-15000);

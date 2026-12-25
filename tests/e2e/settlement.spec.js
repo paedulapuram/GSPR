@@ -26,7 +26,8 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   const dialog=page.locator('dialog.settlement');
   const places=dialog.locator('select[name=place]');
   for(let i=0;i<3;i++)await places.nth(i).selectOption({index:i+1});
-  await button('Save & generate settlement').click();
+  await button('Preview settlement').click();
+  await page.click('.settlement [data-confirm]');
   await expect(dialog.locator('tbody tr')).toHaveCount(4);
   await expect(dialog.locator('tbody tr').first()).toContainText('Receive $100');
   await page.reload();
@@ -41,4 +42,55 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   await button('Open tournament').click();
   await button('Settlement').click();
   await expect(dialog.locator('tbody tr')).toHaveCount(4);
+});
+
+test('food buyers share once, exact payouts preview before saving and survive reload',async({page})=>{
+  await page.goto('/');
+  await page.evaluate(()=>{
+    sessionStorage.setItem('gspr.admin','yes');
+    const t={id:'food',name:'Food test',date:'2025-12-25',completedAt:Date.now(),level:0,levels:structure(25,6,10),
+      buy:100,fee:0,stack:20000,players:['Prashu','Chandu','Alex','Ben'].map(name=>({
+        id:name,name,chips:20000,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]
+      }))};
+    localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+  });
+  await page.reload();
+  await page.click('[data-settle]');
+  await page.check('[name=payout][value=amount]');
+  await page.selectOption('[name=count]','2');
+  await page.locator('[name=dollars]').first().fill('250');
+  await page.locator('[name=dollars]').last().fill('149');
+  await expect(page.locator('.settlement [type=submit]')).toBeDisabled();
+  await page.locator('[name=dollars]').last().fill('150');
+  await page.check('[name=food]');
+  await page.fill('[aria-label="Food paid by Prashu"]','150');
+  await page.fill('[aria-label="Food paid by Chandu"]','40');
+  await page.uncheck('[name=sharing][value=Ben]');
+  await expect(page.locator('#food-summary')).toContainText('$190');
+  await page.click('.settlement [type=submit]');
+  await expect(page.locator('.settlement tbody tr').first()).toContainText('Receive $236.66');
+  expect(await page.evaluate(()=>current().deal)).toBeUndefined();
+  await page.click('[data-edit]');
+  await expect(page.locator('[aria-label="Food paid by Prashu"]')).toHaveValue('150');
+  await page.check('[name=sharing][value=Ben]');
+  await page.click('.settlement [type=submit]');
+  await page.click('[data-confirm]');
+  await page.reload();
+  await page.click('[data-settle]');
+  await expect(page.locator('.settlement tbody tr').first()).toContainText('Receive $252.5');
+  await expect(page.locator('.settlement tbody tr').nth(1)).toContainText('Receive $42.5');
+  expect(await page.evaluate(()=>settlementData(current(),current().podium).sum('adjustment'))).toBe(0);
+  const download=page.waitForEvent('download');
+  await page.click('[data-export]');
+  const csv=require('node:fs').readFileSync(await(await download).path(),'utf8');
+  expect(csv).toContain('"Food paid","Food share","Food adjustment"');
+  expect(csv).toContain('"$150","$47.50","$102.50","Receive $252.50"');
+  await page.click('[data-edit]');
+  await expect(page.locator('[aria-label="Food paid by Prashu"]')).toHaveValue('150.00');
+  await expect(page.locator('[name=dollars]').first()).toHaveValue('250.00');
+  await page.uncheck('[name=food]');
+  await page.click('.settlement [type=submit]');
+  await expect(page.locator('.settlement tbody tr').first()).toContainText('Receive $150');
+  await page.click('.settlement [data-close]');
+  expect(await page.evaluate(()=>current().deal.food.length)).toBe(4);
 });

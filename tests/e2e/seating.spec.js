@@ -78,7 +78,8 @@ test('Locked seats survive the draw, reload, and a skip into settlement',async({
   await page.check('#modal [name=settle]');
   await page.click('#modal .primary');
   await expect(page.locator('dialog.settlement')).toContainText('$1,300');
-  await click('Save & generate settlement');
+  await click('Preview settlement');
+  await page.click('.settlement [data-confirm]');
   await expect(page.locator('.settlement')).toContainText('unallocated $0');
 });
 

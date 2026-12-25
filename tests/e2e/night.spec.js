@@ -50,6 +50,7 @@ test('25 minute TV clock, purchases, announcements and selected ICM',async({page
   await page.check('[name=payout][value=icm]');
   await page.uncheck('[name=place][value=D]');
   await click('.settlement [type=submit]');
+  await page.click('.settlement [data-confirm]');
   expect(await read()).toMatchObject({finishReason:'Agreed chop',podium:['A','B','C']});
   await page.reload();
   await click('[data-settle]');
