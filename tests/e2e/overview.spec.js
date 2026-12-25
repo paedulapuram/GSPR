@@ -27,3 +27,30 @@ test('Overview filters events and shows saved prize splits without horizontal ov
   await expect(page.locator('.event-card:visible')).toHaveCount(1);
   await expect(page.locator('.event-card:visible')).toContainText('Saturday');
 });
+
+test('Sample tournaments open real roster controls without mixing with existing results',async({page})=>{
+  await page.goto('/');
+  await page.evaluate(()=>{
+    sessionStorage.setItem('gspr.admin','yes');
+    const t={id:'original',name:'Existing event',players:[],level:0,levels:structure(15,4,10),remaining:0,completedAt:1};
+    localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+  });
+  await page.reload();
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const original=await page.evaluate(()=>JSON.stringify(current()));
+  await button('Add sample tournaments').click();
+  await expect(page.locator('.event-card')).toHaveCount(4);
+  for(const [status,size] of [['Live',12],['Paused',8],['Upcoming',9]]){
+    const card=page.locator('.event-card').filter({has:page.getByText(status,{exact:true})});
+    await card.getByRole('button',{name:'Open tournament'}).click();
+    await expect(page.locator('.playerspanel tbody tr')).toHaveCount(size);
+    expect(await page.evaluate(()=>current().players.reduce((a,p)=>a+p.chips,0)===stats(current()).chips)).toBe(true);
+    if(status==='Upcoming')await expect(page.locator('[data-buyin]:checked')).toHaveCount(6);
+    await page.reload();
+  }
+  expect(await page.evaluate(()=>savedPlayers().length)).toBe(0);
+  await button('Remove sample tournaments').click();
+  await button('Remove samples').click();
+  await expect(page.locator('.event-card')).toHaveCount(1);
+  expect(await page.evaluate(()=>JSON.stringify(db.tournaments[0]))).toBe(original);
+});
