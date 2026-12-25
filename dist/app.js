@@ -3,7 +3,7 @@ const key='gspr.room.v1';let db;try{db=JSON.parse(localStorage.getItem(key))}cat
 const fmt=n=>Number(n).toLocaleString('en-US'), money=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2}), time=n=>`${String(Math.floor(Math.max(0,n)/60)).padStart(2,'0')}:${String(Math.floor(Math.max(0,n)%60)).padStart(2,'0')}`;
 const current=()=>db.tournaments.find(t=>t.id===db.selected);function save(){assignTables(current());updateTiming(current());localStorage.setItem(key,JSON.stringify(db))}function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';setTimeout(()=>$('#toast').style.display='none',3000)}
 function structure(minutes,every,breakmin){const blinds=[[100,200],[100,300],[200,400],[300,600],[400,800],[500,1000],[600,1200],[800,1600],[1000,2000],[1500,3000],[2000,4000],[3000,6000],[4000,8000],[5000,10000],[6000,12000],[8000,16000],[10000,20000],[15000,30000],[20000,40000],[30000,60000]];let rows=[];blinds.forEach(([sb,bb],i)=>{rows.push({name:'Level '+(i+1),sb,bb,ante:bb,seconds:minutes*60});if((i+1)%every===0&&i<blinds.length-1)rows.push({name:'Break',break:true,seconds:breakmin*60})});return rows}
-function remaining(t){return t.running?Math.max(0,Math.ceil((t.ends-Date.now())/1000)):t.remaining}function sync(t){let changed=false;while(t.running&&Date.now()>=t.ends){if(t.level+1>=t.levels.length){t.running=false;t.remaining=0;changed=true;break}t.level++;t.ends+=t.levels[t.level].seconds*1000;t.remaining=t.levels[t.level].seconds;changed=true}if(changed)save()}
+function remaining(t){return t.running?Math.max(0,Math.ceil((t.ends-Date.now())/1000)):t.remaining}function sync(t){let changed=false;while(t.running&&Date.now()>=t.ends){if(t.level+1>=t.levels.length){t.running=false;t.completedAt=t.ends;t.remaining=0;changed=true;break}t.level++;t.ends+=t.levels[t.level].seconds*1000;t.remaining=t.levels[t.level].seconds;changed=true}if(changed)save()}
 function normalizeTournament(t){
   t.rebuy??=t.buy;t.rebuyStack??=t.stack;t.rebuyFee??=t.fee;t.addon??=50;t.addonStack??=15000;
   for(const p of t.players) p.entries.forEach((e,i)=>{e.kind??=i===0?'buyin':'rebuy';e.chips??=t.stack;});
@@ -49,30 +49,107 @@ function eventArt(index){
     <path fill="#14252c" d="M30 26 C25 34 10 42 13 52 Q17 64 28 57 L24 67 H36 L32 57 Q43 64 47 52 C50 42 35 34 30 26"/></g>
   ${chip(138,114,7)}${chip(85,122,4)}</svg>`;
 }
+const dashboard={filter:'all',search:'',sort:'date',layout:'grid'};
+function eventPhase(t){
+  const status=tournamentStatus(t);
+  return status==='running'?(t.running?'live':'paused'):status;
+}
+function roomTotals(items){
+  const labels=[['live','Live'],['paused','Paused'],['upcoming','Upcoming'],['past','Completed']];
+  return '<div class="room-totals">'+labels.map(([phase,name])=>{
+    const events=items.filter(t=>eventPhase(t)===phase);
+    const people=events.reduce((n,t)=>n+(phase==='upcoming'?t.players.length:stats(t).active.length),0);
+    const prizes=events.reduce((n,t)=>n+stats(t).pool,0);
+    const desc=phase==='past'?money(prizes)+' in prize pools':people+(phase==='upcoming'?' registered':' in play');
+    return `<button data-event-filter="${phase}" aria-pressed="false" aria-label="${name} tournaments, ${events.length}"><span>${name} </span><strong>${events.length}</strong><small>${desc}</small></button>`;
+  }).join('')+'</div>';
+}
+function eventClock(t,rem){
+  const level=t.levels[t.level],next=t.levels.slice(t.level+1).find(l=>!l.break);
+  const currentBB=level.break?next?.bb:level.bb;
+  const all=t.levels.filter(l=>!l.break);
+  const avg=stats(t).avg;
+  const splits=breakClock(t,rem);
+  const blinds=l=>l?fmt(l.sb)+' / '+fmt(l.bb):'—';
+  return `<div class="event-live">
+    <div class="dash-line"><span>${level.break?'Break':esc(level.name)+' of '+all.length}</span><strong data-left>${time(rem)}</strong></div>
+    <progress aria-label="Level elapsed" value="${Math.max(0,level.seconds-rem)}" max="${level.seconds}"></progress>
+    <div class="dash-line"><span>Blinds</span><b>${level.break?'On break':blinds(level)}</b></div>
+    <div class="dash-line"><span>Next blinds</span><b>${blinds(next)}</b></div>
+    <div class="dash-line"><span>${level.break?'Play resumes in':'Next break in'}</span><b data-break-left>${splits}</b></div>
+    <div class="dash-line"><span>Average stack</span><b>${fmt(avg)}${currentBB?' · '+(avg/currentBB).toFixed(1)+' BB':''}</b></div>
+  </div>`;
+}
+function breakClock(t,seconds){
+  if(t.levels[t.level].break)return breakDuration(seconds);
+  for(const row of t.levels.slice(t.level+1)){
+    if(row.break)return breakDuration(seconds);
+    seconds+=row.seconds;
+  }
+  return '—';
+}
+function registrationCard(t){
+  const n=t.players.length,bought=t.players.filter(p=>p.entries.length).length;
+  const [label,value]=tournamentCountdown(t);
+  const capacity=t.capacity||0;
+  const note=capacity?(capacity<n?(n-capacity)+' over target':(capacity-n)+(capacity-n===1?' seat open':' seats open')):'Open registration';
+  const invitation=[t.name,[t.date,t.startTime].filter(Boolean).join(' · '),t.venue,
+    'Buy-in '+money(t.buy)+(t.fee?' + '+money(t.fee)+' fee':'')+' · '+fmt(t.stack)+' starting chips',
+    'Reply to the organizer to register.'].filter(Boolean).join('\n');
+  return `<div class="event-registration">
+    <div class="dash-line"><span>${label}</span><strong data-start>${value}</strong></div>
+    <div class="dash-line"><span>${capacity?n+' / '+capacity+' registered':bought+' / '+n+' bought in'}</span><b>${note}</b></div>
+    <progress aria-label="${capacity?'Seats reserved':'Registered players bought in'}" max="${capacity||n||1}" value="${capacity?Math.min(capacity,n):bought}"></progress>
+    <div class="dash-line"><span>Starting stack</span><b>${fmt(t.stack)} chips</b></div>
+    <details><summary>Registered players (${n})</summary>
+      ${t.players.map(p=>`<div class="dash-player"><i>${esc(p.name[0])}</i><b>${esc(p.name)}</b><span>${p.entries.length?'Bought in':'Waiting'}</span></div>`).join('')||'No registrations yet.'}
+    </details>
+    <a href="https://wa.me/?text=${encodeURIComponent(invitation)}" target="_blank" rel="noopener noreferrer">Invite on WhatsApp ↗</a>
+  </div>`;
+}
+function settlementKey(result){
+  return JSON.stringify(result.rows.map(r=>[r.id,r.due,r.prize,r.paid]));
+}
+function paymentState(t,result){
+  return t.payment?.key===settlementKey(result)&&['Partially settled','Settled'].includes(t.payment.state)?t.payment.state:'Pending';
+}
+function eventResults(t,result,s){
+  const rows=result?.valid?result.rows.slice().sort((a,b)=>(a.place||Infinity)-(b.place||Infinity)||b.end-a.end):[];
+  const winners=rows.filter(r=>r.place);
+  const duration=t.completedAt&&t.startedAt&&t.completedAt>=t.startedAt?breakDuration(Math.floor((t.completedAt-t.startedAt)/1000)):'—';
+  const ranking=rows.length?rows:t.players.map(p=>({name:p.name,end:p.out?0:p.chips}));
+  return `<div class="event-final">
+    <div class="dash-line"><span>Duration incl. pauses</span><b>${duration}</b></div>
+    <p>${s.entries} entries · ${s.rebuys} rebuys · ${s.addons} add-ons</p>
+    ${winners.length?`<div class="event-results${winners.length===3&&result.mode==='percent'?' podium':''}"><h4>In the money <span>${result.mode==='equal'?'Equal chop':result.mode==='icm'?'ICM':'Prize split'}</span></h4>
+      ${winners.map(r=>`<div><b><i class="award prize-${result.mode==='percent'?r.place:'share'}">${result.mode==='percent'?r.place:'★'}</i>${esc(r.name)}</b><span>${+result.shares[r.place-1].toFixed(2)}%</span><strong>${money(r.prize/100)}</strong></div>`).join('')}</div>
+      <div class="dash-line"><span>Payment status</span><b>${esc(paymentState(t,result))}</b></div>`:'<p>Choose payouts in Settlement.</p>'}
+    <details><summary>Final leaderboard · ${ranking.length} players</summary>
+    ${ranking.map(r=>`<div class="dash-line"><span>${r.place&&result.mode==='percent'?'#'+r.place+' · ':''}${esc(r.name)}</span><b>${fmt(r.end)} chips</b></div>`).join('')}
+    <small>Recorded stacks. Only confirmed places are ranked.</small></details>
+  </div>`;
+}
 function overviewCard(t,index){
   const status=tournamentStatus(t),past=status==='past',live=status==='running';
-  const id=esc(t.id),level=t.levels[t.level];
-  const pool=t.players.reduce((sum,p)=>sum+p.entries.reduce((a,e)=>a+Number(e.buy||0),0),0);
-  const active=t.players.filter(p=>!p.out&&p.entries.length).length;
+  const id=esc(t.id),s=stats(t);
   const result=past&&t.podium&&typeof settlementData==='function'?settlementData(t,t.podium):null;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(t.date)?new Date(t.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):t.date;
-  const info=live?active+' / '+t.players.length:t.players.length;
-  const amount=v=>money(v/100);
-  const standings=result?.valid?result.rows.filter(r=>r.place).sort((a,b)=>a.place-b.place):[];
-  const payout=standings.length?`<div class="event-results"><h4>In the money <span>${result.mode==='equal'?'Equal chop':result.mode==='icm'?'ICM':'Prize split'}</span></h4>
-    ${standings.map(r=>`<div><b>${esc(r.name)}</b><span>${+result.shares[r.place-1].toFixed(2)}%</span><strong>${amount(r.prize)}</strong></div>`).join('')}</div>`:'';
   const text=past?'Completed':t.running?'Live':live?'Paused':'Upcoming';
-  return `<article class="event-card event-tone-${index%3}" data-event-status="${status}" data-event-search="${esc([t.name,t.venue,t.structureName,t.date].join(' '))}">
+  const quick=(command,label,primary=false)=>`<button data-quick="${command}" class="${primary?'primary':''}">${label}</button>`;
+  return `<article class="event-card event-tone-${index%3}" data-event-id="${id}" data-phase="${eventPhase(t)}" data-event-status="${status}" data-event-search="${esc([t.name,t.venue,t.structureName,t.date].join(' '))}">
     <div class="event-cover">${eventArt(index)}<span class="event-badge">${text}</span>
     <h3>${esc(t.name)}</h3><p>${esc(date||'Date pending')}${t.startTime?' · '+esc(t.startTime):''}</p><p>${esc(t.venue||'Venue pending')}</p></div>
     <div class="event-body">
-    <div class="event-stats"><div><small>Prize pool</small><strong>${money(pool)}</strong></div><div><small>${live?'In play':'Players'}</small><strong>${info}</strong></div><div><small>Buy-in</small><strong>${money(t.buy)}</strong></div></div>
-    <div class="event-blinds"><span>${esc(t.structureName||'Custom blinds')}</span><b data-clock-id="${id}">${esc(level.name)}${past?'':' · '+time(remaining(t))}</b></div>
-    ${t.sample&&status==='upcoming'?'<p class="sample-note">'+t.players.length+' registered · '+active+' bought in · '+(t.players.length-active)+' waiting</p>':''}
-    ${payout||`<p class="event-note">${past?'Choose a payout method in Settlement.':level.break?'Scheduled break':'Blinds '+fmt(level.sb)+' / '+fmt(level.bb)+' · Ante '+fmt(level.ante||0)}</p>`}
-    <div class="event-actions"><button class="${past?'':'primary'}" data-open-live="${id}" data-destination="event">Open tournament</button>
-    <button class="${past?'primary':''}" data-settle="${id}">Settlement</button></div>
-    <div class="event-tools"><button data-edit-live="${id}">Edit tournament</button><button data-duplicate-live="${id}">Duplicate &amp; save</button><button data-delete-live="${id}">Delete</button></div>
+    <div class="event-stats"><div><small>Prize pool</small><strong>${money(s.pool)}</strong></div><div><small>${live?'In play':'Players'}</small><strong>${live?s.active.length+' / ':''}${t.players.length}</strong></div><div><small>Buy-in</small><strong>${money(t.buy)}</strong></div></div>
+    <div class="event-blinds"><span>${esc(t.structureName||'Custom blinds')}</span><b>${t.tableCount||1} table${t.tableCount>1?'s':''}</b></div>
+    <div class="event-detail" data-level="${t.level}">${live?eventClock(t,remaining(t)):past?eventResults(t,result,s):registrationCard(t)}</div>
+    <div class="event-actions"><button data-open-live="${id}" data-destination="event">Open tournament</button>
+    ${past?`<button class="primary" data-settle="${id}">Settlement</button>`:quick('toggle',live?t.running?'Pause':'Resume':'Start tournament',true)}</div>
+    <div class="card-shortcuts">${past?(result?.valid?quick('pdf','Print / PDF')+quick('payment','Payment status'):''):quick('tv','TV view')+quick('select-players','Register players')+quick('draw-tables','Draw tables')}</div>
+    <details class="card-menu"><summary>More actions</summary><div class="event-tools">
+    <button data-edit-live="${id}">Edit tournament</button><button data-duplicate-live="${id}">Duplicate &amp; save</button>
+    ${!past?`<button data-settle="${id}">Settlement</button>`:''}
+    <button data-delete-live="${id}">Delete</button></div></details>
     </div></article>`;
 }
 function sampleEvents(){
@@ -94,7 +171,7 @@ function sampleEvents(){
     const game=normalizeTournament({
       id:crypto.randomUUID(),sample:true,name:'Sample · '+title,venue:'Practice room',
       date:date.toLocaleDateString('en-CA'),startTime:level?'':'18:00',createdAt:now,
-      tableCount:size>9?2:1,finalTable:false,buy,fee:0,stack,structureId:format,structureName:source.name,
+      capacity:level?null:10,tableCount:size>9?2:1,finalTable:false,buy,fee:0,stack,structureId:format,structureName:source.name,
       levels,level,remaining,running,ends:running?now+remaining*1000:null,
       startedAt:level?now-(levels.slice(0,level+1).reduce((sum,l)=>sum+l.seconds,0)-remaining)*1000:null,
       minutes:levels[0].seconds/60,every,breakmin:levels[every].seconds/60,players:[]
@@ -136,9 +213,13 @@ function roomOverview(){
   const groups=[['running','Running tournaments','Live & paused'],['upcoming','Upcoming tournaments','Upcoming'],['past','Past tournaments','Past']];
   const list=db.tournaments.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const filter=(id,name,n)=>`<button data-event-filter="${id}" aria-pressed="${id==='all'}">${name} <span>${n}</span></button>`;
-  const controls=filter('all','All',list.length)+groups.map(([id,,name])=>filter(id,name,list.filter(t=>tournamentStatus(t)===id).length)).join('');
+  const controls=filter('all','All',list.length)+filter('running','Live & paused',list.filter(t=>tournamentStatus(t)==='running').length)+filter('past','Past',list.filter(t=>tournamentStatus(t)==='past').length);
   return `<section class="event-room">
-    <div class="event-filters"><div>${controls}</div><input type="search" aria-label="Search tournaments" placeholder="Search tournaments"></div>
+    ${roomTotals(list)}
+    <div class="event-filters"><div>${controls}</div>
+      <div class="room-options"><input type="search" aria-label="Search tournaments" placeholder="Search tournaments">
+      <select data-sort-events aria-label="Sort tournaments"><option value="date">Date</option><option value="pool">Prize pool</option><option value="players">Player count</option></select>
+      <button data-layout="grid">Grid</button><button data-layout="list">List</button></div></div>
     ${groups.map(([id,title])=>{
       const items=list.filter(t=>tournamentStatus(t)===id);
       if(id==='upcoming')items.reverse();
@@ -150,35 +231,97 @@ function roomOverview(){
 function bindEventFilters(){
   const room=$('.event-room');
   if(!room?.querySelector)return;
-  room.querySelector('[data-samples]').onclick=toggleSamples;
-  const search=room.querySelector('input'),buttons=room.querySelectorAll('[data-event-filter]');
+  room.querySelector('[data-samples]').onclick=()=>{dashboard.filter='all';dashboard.search='';toggleSamples()};
+  const search=room.querySelector('input[type=search]'),buttons=room.querySelectorAll('[data-event-filter]');
+  const sort=room.querySelector('[data-sort-events]');
+  const layouts=room.querySelectorAll('[data-layout]');
+  search.value=dashboard.search;
+  sort.value=dashboard.sort;
   function update(){
-    const id=room.querySelector('[aria-pressed=true]').dataset.eventFilter;
-    const term=search.value.trim().toLowerCase();
+    const id=dashboard.filter;
+    const term=dashboard.search.trim().toLowerCase();
+    for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.eventFilter===id));
+    for(const btn of layouts)btn.setAttribute('aria-pressed',String(btn.dataset.layout===dashboard.layout));
+    room.classList.toggle('list-mode',dashboard.layout==='list');
     for(const card of room.querySelectorAll('article')){
-      card.hidden=(id!=='all'&&card.dataset.eventStatus!==id)||!card.dataset.eventSearch.toLowerCase().includes(term);
+      card.hidden=(id!=='all'&&card.dataset.eventStatus!==id&&card.dataset.phase!==id)||!card.dataset.eventSearch.toLowerCase().includes(term);
     }
     for(const group of room.querySelectorAll('[data-event-group]'))group.hidden=!group.querySelector('article:not([hidden])');
     room.querySelector('.event-empty').hidden=!!room.querySelector('article:not([hidden])');
   }
-  search.oninput=update;
-  buttons.forEach(b=>b.onclick=()=>{buttons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));update()});
+  function order(){
+    const values=new Map(db.tournaments.map(t=>[t.id,dashboard.sort==='pool'?stats(t).pool:dashboard.sort==='players'?t.players.length:
+      Date.parse(t.date+'T'+(t.startTime||'00:00'))||0]));
+    for(const grid of room.querySelectorAll('.event-grid')){
+      const sign=dashboard.sort==='date'&&grid.parentElement.dataset.eventGroup==='upcoming'?1:-1;
+      const cards=[...grid.children].sort((a,b)=>sign*(values.get(a.dataset.eventId)-values.get(b.dataset.eventId)));
+      grid.append(...cards);
+    }
+  }
+  sort.onchange=()=>{dashboard.sort=sort.value;order()};
+  search.oninput=()=>{dashboard.search=search.value;update()};
+  buttons.forEach(b=>b.onclick=()=>{dashboard.filter=dashboard.filter===b.dataset.eventFilter?'all':b.dataset.eventFilter;update()});
+  layouts.forEach(b=>b.onclick=()=>{dashboard.layout=b.dataset.layout;update()});
+  room.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>quickEvent(b.closest('article').dataset.eventId,b.dataset.quick));
+  order();update();
+}
+function quickEvent(id,command){
+  const t=db.tournaments.find(item=>item.id===id);
+  if(!t||!signed)return;
+  sync(t);
+  if(command==='payment'){
+    const result=settlementData(t,t.podium);
+    if(!result.valid)return;
+    const status=paymentState(t,result);
+    modal('Payment status · '+esc(t.name),`<p>Record the payments made outside GSPR. This label does not transfer money or change balances.</p>
+      <label>Payment status<select name="state">${['Pending','Partially settled','Settled'].map(v=>`<option ${v===status?'selected':''}>${v}</option>`).join('')}</select></label>`,d=>{
+        if(!db.tournaments.includes(t))return false;
+        t.payment={state:d.get('state'),key:settlementKey(result)};
+      },'Save status');
+    return;
+  }
+  if(command==='pdf'){
+    openSettlement(t);
+    document.querySelector('dialog.settlement[open] [data-print]')?.click();
+    return;
+  }
+  if(tournamentStatus(t)==='past')return render();
+  db.selected=id;
+  if(command==='toggle'){
+    if(['paused','live','upcoming'].includes(dashboard.filter))dashboard.filter='all';
+    return action('toggle');
+  }
+  const picker=$('#tournament-select');
+  if(picker)picker.value=id;
+  if(command==='tv')save();
+  action(command);
 }
 function updateOverviewClocks(){
   if(view!=='overview'||tv||!signed)return;
-  for(const el of document.querySelectorAll('[data-event-status=running] [data-clock-id]')){
-    const t=db.tournaments.find(v=>v.id===el.dataset.clockId);
+  for(const card of document.querySelectorAll('.event-card:not([data-phase=past])')){
+    const t=db.tournaments.find(v=>v.id===card.dataset.eventId);
     if(!t)continue;
     sync(t);
-    if(tournamentStatus(t)==='past'){render();return}
-    const level=t.levels[t.level];
-    el.textContent=level.name+' · '+time(remaining(t));
-    const note=el.closest('article').querySelector('.event-note');
-    if(note)note.textContent=level.break?'Scheduled break':'Blinds '+fmt(level.sb)+' / '+fmt(level.bb)+' · Ante '+fmt(level.ante||0);
+    if(eventPhase(t)!==card.dataset.phase){render();return}
+    const detail=card.querySelector('.event-detail');
+    if(card.dataset.phase==='upcoming'){
+      const [label,value]=tournamentCountdown(t);
+      const clock=detail.querySelector('[data-start]');
+      clock.previousElementSibling.textContent=label;
+      clock.textContent=value;
+    }else if(+detail.dataset.level!==t.level){
+      detail.dataset.level=t.level;
+      detail.innerHTML=eventClock(t,remaining(t));
+    }else if(t.running){
+      const rem=remaining(t);
+      detail.querySelector('[data-left]').textContent=time(rem);
+      detail.querySelector('[data-break-left]').textContent=breakClock(t,rem);
+      detail.querySelector('progress').value=Math.max(0,t.levels[t.level].seconds-rem);
+    }
   }
 }
-function duplicateLive(id){const original=db.tournaments.find(t=>t.id===id);if(!original)return;modal('Save a tournament copy',`${field('Tournament name','name',original.name.replace(/^Sample · /,'')+' copy')}<p class="muted">Copies the blind schedule and purchase settings. Sample players are excluded from copies. Starts with a fresh clock and no recorded buy-ins or results.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;const copy=JSON.parse(JSON.stringify(original));delete copy.podium;delete copy.deal;delete copy.sample;Object.assign(copy,{id:crypto.randomUUID(),name,appliedMinutes:null,tableCount:original.tableCount,finalTable:false,level:0,remaining:copy.levels[0].seconds,running:false,startedAt:null,completedAt:null,ends:null,counted:null,createdAt:Date.now(),players:(original.sample?[]:original.players).map(p=>({id:crypto.randomUUID(),name:p.name,chips:0,out:false,entries:[]}))});db.tournaments.push(copy);db.selected=copy.id;view='overview'},'Save tournament')}
-function deleteLive(id){const t=db.tournaments.find(t=>t.id===id);if(!t)return;modal('Delete '+esc(t.name)+'?', '<p>This removes the tournament from the list. You can restore it from Deleted tournaments.</p>',()=>{if(t.running){t.remaining=remaining(t);t.running=false}db.trash??=[];db.trash.push(t);db.tournaments=db.tournaments.filter(x=>x.id!==id);if(db.selected===id)db.selected=null;view='tournaments'},'Delete tournament')}
+function duplicateLive(id){const original=db.tournaments.find(t=>t.id===id);if(!original)return;modal('Save a tournament copy',`${field('Tournament name','name',original.name.replace(/^Sample · /,'')+' copy')}<p class="muted">Copies the blind schedule and purchase settings. Sample players are excluded from copies. Starts with a fresh clock and no recorded buy-ins or results.</p>`,d=>{const name=d.get('name').trim();if(!name)return false;const copy=JSON.parse(JSON.stringify(original));delete copy.podium;delete copy.deal;delete copy.payment;delete copy.sample;Object.assign(copy,{id:crypto.randomUUID(),name,appliedMinutes:null,tableCount:original.tableCount,finalTable:false,level:0,remaining:copy.levels[0].seconds,running:false,startedAt:null,completedAt:null,ends:null,counted:null,createdAt:Date.now(),players:(original.sample?[]:original.players).map(p=>({id:crypto.randomUUID(),name:p.name,chips:0,out:false,entries:[]}))});db.tournaments.push(copy);db.selected=copy.id;dashboard.filter='all';dashboard.search='';view='overview'},'Save tournament')}
+function deleteLive(id){const t=db.tournaments.find(t=>t.id===id);if(!t)return;modal('Delete '+esc(t.name)+'?', '<p>This removes the tournament from the list. You can restore it from Deleted tournaments.</p>',()=>{if(t.running){t.remaining=remaining(t);t.running=false}db.trash??=[];db.trash.push(t);db.tournaments=db.tournaments.filter(x=>x.id!==id);if(db.selected===id)db.selected=null;if(view!=='overview')view='tournaments'},'Delete tournament')}
 function structureRows(rows){return `<div class="tablewrap"><table><thead><tr><th>Level</th><th>Small</th><th>Big</th><th>Ante</th><th>Minutes</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.break?'—':fmt(l.sb)}</td><td>${l.break?'—':fmt(l.bb)}</td><td>${l.break?'—':fmt(l.ante)}</td><td>${l.seconds/60}</td></tr>`).join('')}</tbody></table></div>`}
 function blindLibraryView(){return `<div class="row between"><h2>Saved blind structures</h2><button class="primary" data-new-structure>+ Create structure</button></div><p class="muted">Select a structure to view or edit its levels. Open an existing tournament and choose Refresh blinds to apply saved changes.</p><div class="manager-cards">${BlindLibrary.list().map(s=>`<section class="panel manager-card"><h2>${esc(s.name)}</h2><p>${s.levels.filter(l=>!l.break).length} levels · ${s.levels.filter(l=>l.break).length} breaks<br>${timingLabel(s.timing)}</p><div class="row"><button class="primary" data-edit-structure="${s.id}">View / edit levels</button><button data-copy-structure="${s.id}">Clone & customize</button><button data-delete-structure="${s.id}" ${s.protected?'disabled title="Default templates cannot be deleted"':''}>Delete</button></div></section>`).join('')}</div>${BlindLibrary.all().some(s=>s.deleted)?`<details class="panel manager-card"><summary>Deleted structures · restore</summary>${BlindLibrary.all().filter(s=>s.deleted).map(s=>`<div class="row between"><span>${esc(s.name)}</span><button data-restore-structure="${s.id}">Restore</button></div>`).join('')}</details>`:''}`}
 function timingLabel(rules){
@@ -292,7 +435,7 @@ function bindPlayerSelection(){
   };
   update();
 }
-function createLiveTournament(templateId){const saved=BlindLibrary.list();if(!saved.length){view='structure';render();toast('Create or restore a blind structure first.');return}modal('Create a tournament',`${field('Tournament name','name','','text','maxlength="70"')}${field('Venue','venue','Georgia Study Poker Room')}<label>Tables<select name="tableCount">${tableOptions(1)}</select></label><label>Saved blind structure<select name="structureId" id="new-tournament-structure">${saved.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><details><summary>Preview selected blind levels</summary><div id="selected-structure-preview"></div></details><div class="formgrid">${scheduleFields(new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10))}${field('Buy-in ($)','buy',100,'number','min="0" step="0.01"')}${field('Buy-in fee ($)','fee',0,'number','min="0" step="0.01"')}${field('Starting stack','stack',20000,'number','min="1"')}${field('Rebuy ($)','rebuy',100,'number','min="0" step="0.01"')}${field('Rebuy chips','rebuyStack',20000,'number','min="1"')}${field('Rebuy fee ($)','rebuyFee',0,'number','min="0" step="0.01"')}${field('Add-on ($)','addon',50,'number','min="0" step="0.01"')}${field('Add-on chips','addonStack',15000,'number','min="1"')}</div>${playerSelection()}`,d=>{const structure=BlindLibrary.get(d.get('structureId'));if(!structure||!d.get('name').trim())return false;const levels=JSON.parse(JSON.stringify(structure.levels)),firstBreak=levels.findIndex(l=>l.break),x={id:crypto.randomUUID(),name:d.get('name').trim(),venue:d.get('venue'),date:d.get('date'),startTime:d.get('startTime')||'',structureId:structure.id,structureName:structure.name,levels,players:[],level:0,running:false,remaining:levels[0].seconds,minutes:levels[0].seconds/60,every:firstBreak<0?levels.length:firstBreak,breakmin:firstBreak<0?0:levels[firstBreak].seconds/60};for(const k of ['buy','fee','stack','rebuy','rebuyStack','rebuyFee','addon','addonStack'])x[k]=+d.get(k);registerSelectedPlayers(x,d);x.timing=structure.timing?[...structure.timing]:null;updateTiming(x);x.tableCount=[2,3].includes(+d.get('tableCount'))?+d.get('tableCount'):1;x.finalTable=false;const seats=drawTables(x);for(const p of x.players)Object.assign(p,seats.get(p.id));db.tournaments.push(x);db.selected=x.id;view='overview'},'Save tournament');const preview=()=>{const source=BlindLibrary.get($('#new-tournament-structure').value);$('#selected-structure-preview').innerHTML='<p>'+timingLabel(source.timing)+'</p>'+structureRows(source.levels.map(l=>l.break||!source.timing?l:{...l,seconds:source.timing[0]*60}))};$('#new-tournament-structure').onchange=preview;const preset=liveTournamentDefaults.find(t=>t.id===templateId);if(preset){$('#new-tournament-structure').value=preset.id;$('#modal [name="name"]').value=preset.name+' copy';$('#modal [name="stack"]').value=preset.stack;$('#modal [name="rebuyStack"]').value=preset.stack}preview();bindPlayerSelection()}
+function createLiveTournament(templateId){const saved=BlindLibrary.list();if(!saved.length){view='structure';render();toast('Create or restore a blind structure first.');return}modal('Create a tournament',`${field('Tournament name','name','','text','maxlength="70"')}${field('Venue','venue','Georgia Study Poker Room')}<label>Tables<select name="tableCount">${tableOptions(1)}</select></label><label>Saved blind structure<select name="structureId" id="new-tournament-structure">${saved.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><details><summary>Preview selected blind levels</summary><div id="selected-structure-preview"></div></details><div class="formgrid">${scheduleFields(new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10))}${field('Buy-in ($)','buy',100,'number','min="0" step="0.01"')}${field('Buy-in fee ($)','fee',0,'number','min="0" step="0.01"')}${field('Starting stack','stack',20000,'number','min="1"')}${field('Rebuy ($)','rebuy',100,'number','min="0" step="0.01"')}${field('Rebuy chips','rebuyStack',20000,'number','min="1"')}${field('Rebuy fee ($)','rebuyFee',0,'number','min="0" step="0.01"')}${field('Add-on ($)','addon',50,'number','min="0" step="0.01"')}${field('Add-on chips','addonStack',15000,'number','min="1"')}</div>${playerSelection()}`,d=>{const structure=BlindLibrary.get(d.get('structureId'));if(!structure||!d.get('name').trim())return false;const levels=JSON.parse(JSON.stringify(structure.levels)),firstBreak=levels.findIndex(l=>l.break),x={id:crypto.randomUUID(),name:d.get('name').trim(),venue:d.get('venue'),date:d.get('date'),startTime:d.get('startTime')||'',capacity:Number(d.get('capacity'))||null,structureId:structure.id,structureName:structure.name,levels,players:[],level:0,running:false,remaining:levels[0].seconds,minutes:levels[0].seconds/60,every:firstBreak<0?levels.length:firstBreak,breakmin:firstBreak<0?0:levels[firstBreak].seconds/60};for(const k of ['buy','fee','stack','rebuy','rebuyStack','rebuyFee','addon','addonStack'])x[k]=+d.get(k);registerSelectedPlayers(x,d);x.timing=structure.timing?[...structure.timing]:null;updateTiming(x);x.tableCount=[2,3].includes(+d.get('tableCount'))?+d.get('tableCount'):1;x.finalTable=false;const seats=drawTables(x);for(const p of x.players)Object.assign(p,seats.get(p.id));db.tournaments.push(x);db.selected=x.id;dashboard.filter='all';dashboard.search='';view='overview'},'Save tournament');const preview=()=>{const source=BlindLibrary.get($('#new-tournament-structure').value);$('#selected-structure-preview').innerHTML='<p>'+timingLabel(source.timing)+'</p>'+structureRows(source.levels.map(l=>l.break||!source.timing?l:{...l,seconds:source.timing[0]*60}))};$('#new-tournament-structure').onchange=preview;const preset=liveTournamentDefaults.find(t=>t.id===templateId);if(preset){$('#new-tournament-structure').value=preset.id;$('#modal [name="name"]').value=preset.name+' copy';$('#modal [name="stack"]').value=preset.stack;$('#modal [name="rebuyStack"]').value=preset.stack}preview();bindPlayerSelection()}
 function bindManagement(){
   document.querySelectorAll('[data-settle]').forEach(b=>b.onclick=()=>openSettlement(db.tournaments.find(t=>t.id===b.dataset.settle)));
 
@@ -303,12 +446,12 @@ function bindManagement(){
 document.querySelectorAll('[data-duplicate-live]').forEach(b=>b.onclick=()=>duplicateLive(b.dataset.duplicateLive));document.querySelectorAll('[data-open-live]').forEach(b=>b.onclick=()=>{db.selected=b.dataset.openLive;view=b.dataset.destination;save();render()});document.querySelectorAll('[data-delete-live]').forEach(b=>b.onclick=()=>deleteLive(b.dataset.deleteLive));document.querySelectorAll('[data-restore-live]').forEach(b=>b.onclick=()=>{const t=db.trash.find(t=>t.id===b.dataset.restoreLive);if(t){db.tournaments.push(t);db.trash=db.trash.filter(x=>x.id!==t.id);save();render()}});document.querySelectorAll('[data-new-structure]').forEach(b=>b.onclick=()=>editBlindStructure());document.querySelectorAll('[data-edit-structure]').forEach(b=>b.onclick=()=>editBlindStructure(b.dataset.editStructure));document.querySelectorAll('[data-copy-structure]').forEach(b=>b.onclick=()=>editBlindStructure(b.dataset.copyStructure,true));document.querySelectorAll('[data-delete-structure]').forEach(b=>b.onclick=()=>modal('Delete blind structure?','<p>Existing tournaments keep their blind levels. You can restore this structure later.</p>',()=>BlindLibrary.remove(b.dataset.deleteStructure),'Delete'));document.querySelectorAll('[data-restore-structure]').forEach(b=>b.onclick=()=>{BlindLibrary.restore(b.dataset.restoreStructure);render()})}
 function studyPokerView(){return `<section class="study-container"><iframe class="study-frame" src="study-poker/index.html?v=terms1" title="Study Poker — practice, notebook, replay and stack drills" allow="fullscreen"></iframe><p class="muted">Study Poker keeps its own study account and progress. <a href="study-poker/index.html" target="_blank" rel="noopener">Open study room in a separate tab</a></p></section>`}
 function render(){if(!signed&&!tv)return login();let t=current();if(t){assignTables(t);sync(t)}const listing=['overview','directory','tournaments','structure','structure-detail','create','study'].includes(view)&&!tv;document.body.classList.toggle('study-mode',view==='study');document.body.classList.toggle('tv',tv);document.body.classList.toggle('timer-mode',timerMode);$('#app').innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand"><span class="mark">♠</span><div>GSPR<small>TOURNAMENT ROOM</small></div></div><nav class="nav">${[['overview','◫','Overview'],['directory','♧','Players'],['create','＋','Create tournament'],['structure','≡','Blind templates'],['bots','♠','Play with bots'],['study','▤','Study Poker'],['assistant','✦','AI assistant']].map(([id,icon,title])=>`<button data-view="${id}" class="${view===id?'active':''}"><span>${icon}</span>${title}</button>`).join('')}</nav><div class="sidebottom"><div class="demo">THE FLOOR IS YOURS<br><span>One room. Every detail.</span></div><div class="row"><span class="avatar">A</span><div>Administrator<br><small>Room manager</small></div></div><button class="ghost" data-action="logout">Sign out</button></div></aside><main><header class="topbar"><div class="row"><span class="muted">Workspace /</span> <strong>Tournaments</strong></div><select aria-label="Select tournament" id="tournament-select"><option value="">Select tournament</option>${db.tournaments.map(x=>`<option value="${x.id}" ${t?.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></header><div class="content"><div class="row between heading"><div><div class="eyebrow" style="margin-bottom:10px">GEORGIA STUDY POKER ROOM</div><h1>${listing?view==='structure'?'Blind structures':view==='structure-detail'?'Blind template details':view==='study'?'Study Poker':view==='directory'?'Players':view==='overview'?'Room overview':view==='create'?'Create tournament':'Tournaments':t?esc(t.name):'Your next great game.'}</h1><p>${listing?view==='overview'?'Tournaments, live clocks and results':'Create, select, and manage your room.':t?esc(t.venue)+' · '+esc(t.date)+' · No-limit hold’em':'Select a tournament to begin.'}</p></div>${tv&&t?countdownHeader(t):''}<div class="row adminonly"><button data-action="tv">▣ TV view</button>${t&&!listing?'<button class="primary" data-action="timer">◷ Timer</button><button data-action="duplicate">Duplicate & save</button><button data-action="finish">Finish tournament</button><button data-action="settlement">Settlement</button><button data-action="refresh-blinds">↻ Refresh blinds</button><button data-action="edit-tournament">Edit tournament</button><button data-action="current-structure">Current blind levels</button><button data-action="add">+ Add player</button><button data-action="select-players">Select players</button>':''}<button class="primary" data-action="create">+ Tournament</button></div></div>${listing?(view==='structure'?blindLibraryView():view==='structure-detail'?blindDetail():view==='study'?studyPokerView():view==='directory'?playersDirectory():view==='overview'?roomOverview():view==='create'?liveTemplateView():tournamentList()):t?tournament(t):`<div class="panel empty"><div style="font-size:64px;color:var(--green)">♠</div><h2>The room is ready.</h2><p>Set your buy-in, starting stack, and blind levels.<br>Then add players and bring your tournament to life.</p><button class="primary" data-action="create">Create your first tournament</button><br><button class="ghost" data-action="demo">Explore a sample tournament</button></div>`}<div class="footer">GSPR &nbsp; / &nbsp; BUILT FOR THE LOVE OF THE GAME</div></div></main></div>${tv||timerMode?`<div class="timer-toolbar">${signed&&t?`<button data-action="add">+ Add player</button><button data-action="select-players">Select players</button><button data-action="next" ${t.level>=t.levels.length-1?"disabled":""}>Next / skip level</button><button data-action="live-entry" ${t.players.length?'':'disabled'}>Buy-in / rebuy</button><button data-action="refresh-blinds">↻ Refresh blinds</button>${tv&&!timerMode?`<button data-action="toggle">${t.running?'Pause':'Start'}</button>`:''}`:''}${timerMode?`<button data-action="toggle">${t?.running?'Ⅱ Pause':'▶ Start'}</button>${signed?'<button data-action="finish">Finish tournament</button>':''}<button data-action="timer-display">${tv?'Regular view':'TV view'}</button><button data-action="timer-structure">Blind schedule</button>`:''}<button data-action="exit-tv">${timerMode?'✕ Close timer':'Exit TV view'}</button></div>`:''}`;bind();scrollStandings();tick()}
-function scheduleFields(date,startTime=''){
-  return field('Date','date',date,'date')+field('Start time (local, optional)','startTime',startTime,'time','',false);
+function scheduleFields(date,startTime='',capacity=''){
+  return field('Date','date',date,'date')+field('Start time (local, optional)','startTime',startTime,'time','',false)+field('Seat target (optional)','capacity',capacity||'','number','min="1" step="1" placeholder="Open registration"',false);
 }
 function scheduleTournament(t,edit=false){
   const details=edit?field('Tournament name','name',t.name,'text','maxlength="70"')+field('Venue','venue',t.venue||'','text','',false):'';
-  modal(edit?'Edit tournament':'Tournament start',details+scheduleFields(t.date,t.startTime)+
+  modal(edit?'Edit tournament':'Tournament start',details+scheduleFields(t.date,t.startTime,t.capacity)+
     '<p class="muted">The TV countdown uses local time on this device. Start the blind clock manually. Editing the schedule keeps any running clock unchanged.</p>',d=>{
       if(!db.tournaments.includes(t)){toast('Reopen this tournament to edit it.');return false}
       if(edit){
@@ -317,7 +460,7 @@ function scheduleTournament(t,edit=false){
         t.name=name;
         t.venue=d.get('venue').trim();
       }
-      t.date=d.get('date');
+      t.capacity=Number(d.get('capacity'))||null;t.date=d.get('date');
       t.startTime=d.get('startTime')||'';
     },edit?'Save changes':'Save schedule');
 }
@@ -437,6 +580,7 @@ function finishEvent(t){
     live.running=false;
     live.ends=null;
     live.completedAt=Date.now();
+    dashboard.filter="all";
     tv=timerMode=false;
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
     view='event';

@@ -84,7 +84,7 @@ function openSettlement(t){
   const dialog=document.createElement('dialog');
   dialog.className='settlement';
   document.body.append(dialog);
-  dialog.onclose=()=>dialog.remove();
+  dialog.onclose=()=>{dialog.remove();if(view==='overview'&&!tv)render()};
   const cash=n=>money(n/100);
   const signedCash=n=>n<0?'−'+cash(-n):cash(n);
   const query=sel=>dialog.querySelector(sel);

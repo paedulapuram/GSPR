@@ -45,7 +45,7 @@ test('admin can swap seats, skip blinds, finish and save all payout methods',asy
   expect((await read()).completedAt).toBeTruthy();
   expect((await read()).running).toBe(false);
   await page.reload();
-  await expect(page.getByText('Completed',{exact:true})).toBeVisible();
+  await expect(page.getByRole('article').getByText('Completed',{exact:true})).toBeVisible();
   await click('[data-settle]');
   for(const mode of ['equal','percent','icm']){
     const option=page.locator('[name=payout][value='+(mode==='icm'?'icm':'custom')+']');
@@ -72,5 +72,13 @@ test('admin can swap seats, skip blinds, finish and save all payout methods',asy
   await page.reload();
   await click('[data-settle]');
   await expect(page.locator('.settlement h3').first()).toContainText('ICM');
+  await page.locator('.settlement [data-close]').click();
+  const card=page.getByRole('article');
+  await expect(card).toContainText('Pending');
+  await card.getByRole('button',{name:'Payment status'}).click();
+  await page.locator('#modal select').selectOption('Partially settled');
+  await click('#modal .primary');
+  await page.reload();
+  await expect(card).toContainText('Partially settled');
   expect(errors).toEqual([]);
 });

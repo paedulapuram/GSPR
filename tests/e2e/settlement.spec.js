@@ -12,6 +12,7 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   await page.locator('#modal [name=name]').fill('Settlement test');
   await page.locator('[name=newPlayers]').fill('Alex\nBlair\nCasey\nDev');
   await button('Save tournament').click();
+  await page.getByText('More actions',{exact:true}).click();
   await button('Settlement').click();
   await expect(page.getByRole('status')).toHaveText('Tournament is not finished yet.');
   await button('Open tournament').click();
