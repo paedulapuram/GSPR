@@ -6,7 +6,8 @@
     "test:smoke": "playwright test --grep @smoke",
     "test:login": "playwright test login.spec.js",
     "test:report": "playwright show-report",
-    "test:login:full": "GSPR_FULL_LOGIN=1 playwright test login.spec.js"
+    "test:login:full": "GSPR_FULL_LOGIN=1 playwright test login.spec.js",
+    "assistant": "node assistant/server.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

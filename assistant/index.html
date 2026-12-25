@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GSPR · AI assistant</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1211;color:#eff6ef;font:16px/1.5 system-ui}main{margin:5vh auto;max-width:900px;padding:20px}
+small{color:#b7f46e;letter-spacing:.15em;font-weight:700}h1{font-size:clamp(32px,6vw,52px);margin:8px 0}p{color:#bdcfc8}section{padding:22px;background:#151f1d;border:1px solid #334440;border-radius:18px;margin:20px 0}
+textarea,input,button,a{font:inherit;color:inherit;border:1px solid #435450;background:#1d2c29;border-radius:10px;padding:12px}
+input,textarea{width:100%;margin:10px 0;background:#0c1211}button,a{cursor:pointer;display:inline-block;text-decoration:none;margin:5px 4px 5px 0}
+.primary{background:#b7f46e;color:#10220d;font-weight:700}button:disabled{opacity:.5;cursor:wait}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#09100f;padding:14px;font-size:13px}
+[hidden]{display:none}#error,#warning{color:#ffc290;white-space:pre-wrap}h2{margin:0;font-size:21px}#message{white-space:pre-wrap}
+</style><main><small>♠ GSPR &nbsp; / &nbsp; LOCAL ADMIN</small><h1>AI assistant</h1>
+<section id="gate"><h2>Unlock this session</h2><p>Use the access key printed by <code>npm run assistant</code> in your Mac’s terminal.</p>
+<form id="unlock"><label>Local access key<input id="key" required type="password" autocomplete="off"></label><button class="primary">Unlock</button></form></section>
+<div id="desk" hidden><section><form id="request"><h2>What would you like to change?</h2>
+<p>Codex can edit existing app pages, scripts and styles. Leave out private player data and credentials.</p>
+<textarea required maxlength="4000" rows="4" aria-label="Change request" placeholder="For example, make the next break countdown larger in TV view."></textarea>
+<button class="primary" id="draft">Generate &amp; test</button><button type="button" id="discard">Discard proposal</button></form></section>
+<section><small>REVIEW</small><h2 id="stage" aria-live="polite"></h2><p id="message"></p><p id="tests"></p><p id="warning"></p>
+<a id="preview" target="_blank" rel="noopener noreferrer" hidden>Open preview ↗</a>
+<details id="changes" hidden><summary>View code changes</summary><pre></pre></details>
+<button id="publish" hidden class="primary">Approve &amp; publish to main</button>
+<a href="https://github.com/paedulapuram/GSPR/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
+<p>Approval commits the reviewed files and pushes to GitHub. Check the Pages deployment before using the live site.</p></section></div>
+<p id="error" role="alert"></p></main><script src="/ui.js"></script></html>
