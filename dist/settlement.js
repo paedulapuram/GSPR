@@ -44,7 +44,7 @@ function settlementData(t, places = [], deal=t.deal) {
   const sum = key => rows.reduce((n,r)=>n+r[key],0);
   const pool = sum('buys');
   const eligible = rows.filter(r=>r.entered);
-  const mode=deal?.mode||'percent';
+  const mode=deal?.mode==='standard'?'percent':deal?.mode||'percent';
   const active=eligible.filter(r=>t.players.some(p=>p.id===r.id&&!p.out));
   const ladder=deal?.ladder||(eligible.length>=3?[50,30,20]:eligible.length===2?[60,40]:[100]);
   const good=Array.isArray(ladder)&&ladder.length>0&&ladder.length<=eligible.length&&
@@ -93,26 +93,39 @@ function openSettlement(t){
   const closeButton=()=>query('[data-close]').onclick=()=>dialog.close();
   function choose(){
     const active=data.active;
-    let selected=t.podium?.slice()||active.slice().sort((a,b)=>b.end-a.end).map(r=>r.id);
-    const initial=t.deal?.mode||'percent';
-    dialog.innerHTML=title+`<h3>Choose a payout method</h3>
-    <form><label>Split the prize pool<select name="method">
-      <option value="percent">Custom percentages</option><option value="equal">Equal chop</option><option value="icm">ICM · remaining stacks</option>
-    </select></label>
-    <label id="ladder">Prize percentages in finishing order<input name="ladder" value="${esc(data.ladder.join(', '))}" placeholder="50, 30, 20"></label>
-    <label id="count">Players sharing the pot<select name="count">${data.eligible.map((r,i)=>'<option>'+(i+1)+'</option>').join('')}</select></label>
-    <p class="muted" id="help"></p><div id="winners"></div><div id="projection" aria-live="polite"></div>
-    <p role="alert" class="warn"></p><button class="primary" type="submit">Save &amp; generate settlement</button></form>`;
+    const standard=data.eligible.length>=3?[50,30,20]:data.eligible.length===2?[60,40]:[100];
+    const starting=active.slice().sort((a,b)=>b.end-a.end).map(r=>r.id);
+    const chosen=t.podium?.slice()||starting;
+    const fixed=t.deal?.mode==='standard'||!t.deal;
+    let method=fixed?'standard':t.deal.mode==='icm'?'icm':'custom';
+    const fixedIds=fixed?chosen.slice():starting.slice();
+    const customIds=chosen.slice();
+    const values=t.deal?.mode==='percent'?data.ladder.slice():standard.slice();
+    const icmDefault=active.length>=3?[50,30,20]:active.length===2?[60,40]:[100];
+    const methods=[['standard','Finishing positions',standard.join('% / ')+'%'],['custom','Player percentages','Custom or equal split'],['icm','ICM','By remaining stacks']];
+    dialog.innerHTML=title+`<h3>Split the ${cash(data.pool)} prize pool</h3>
+    <form><div class="deal-options" role="group" aria-label="Choose one payout method">
+    ${methods.map(([id,name,hint])=>`<label><input type="checkbox" name="payout" value="${id}" ${id===method?'checked':''}><span>${name}<small>${hint}</small></span></label>`).join('')}</div>
+    <div id="custom-controls"><label>Number of recipients<select name="count">${data.eligible.map((_,i)=>'<option>'+(i+1)+'</option>').join('')}</select></label>
+    <label class="equal-option"><input type="checkbox" name="equal" ${t.deal?.mode==='equal'?'checked':''}> Divide equally</label></div>
+    <label id="ladder">Remaining prize percentages in order<input name="ladder" value="${esc((method==='icm'?data.ladder:icmDefault).join(', '))}"></label>
+    <p class="muted" id="help"></p><div id="winners"></div><strong id="total"></strong>
+    <div id="projection" aria-live="polite"></div><div role="alert" class="warn"></div>
+    <button class="primary" type="submit">Save &amp; generate settlement</button></form>`;
     closeButton();
     const form=query('form'),f=form.elements;
-    f.namedItem("method").value=initial;
-    f.count.value=String(Math.max(1,selected.length));
+    f.count.value=String(Math.max(1,t.podium?.length||chosen.length||standard.length));
     let draft;
     function refresh(){
-      const mode=f.namedItem("method").value;
-      const ladder=f.ladder.value.split(',').map(x=>Number(x.trim().replace(/%$/,'')));
-      const places=mode==='icm'?active.map(r=>r.id):Array.from(form.querySelectorAll('[name=place]'),s=>s.value);
-      const deal={mode,ladder:mode==='equal'?data.ladder:ladder};
+      const custom=method==='custom',equal=custom&&f.equal.checked;
+      const mode=equal?'equal':custom?'percent':method;
+      const places=method==='icm'?active.map(r=>r.id):new FormData(form).getAll('place');
+      const ladder=method==='icm'?f.ladder.value.split(',').map(v=>Number(v.trim().replace(/%$/,''))):
+        custom&&!equal?new FormData(form).getAll('share').map(Number):standard;
+      const total=ladder.reduce((a,b)=>a+b,0);
+      query('#total').textContent=equal?'Equal split · '+(100/places.length).toFixed(3)+'% each':
+        'Total · '+(Number.isFinite(total)?+total.toFixed(6):'—')+'% of 100%';
+      const deal={mode,ladder};
       draft=settlementData(t,places,deal);
       draft.deal=deal;draft.places=places;
       query('[role=alert]').textContent=draft.error;
@@ -123,16 +136,32 @@ function openSettlement(t){
       }).join(''):'';
     }
     function rebuild(){
-      const mode=f.namedItem("method").value;
-      query('#count').hidden=mode!=='equal';
-      query('#ladder').hidden=mode==='equal';
-      query('#help').textContent=mode==='icm'?'ICM estimates each active player’s share using final stacks and the remaining prize percentages. Verify stacks before saving.':mode==='equal'?'Choose everyone in the chop. Any extra cents go in selection order.':'Enter percentages separated by commas. Check the order before saving. New results initially list players by stack size.';
-      const n=mode==='icm'?0:mode==='equal'?+f.count.value:Math.min(data.eligible.length,f.ladder.value.split(',').length);
-      query('#winners').innerHTML=Array.from({length:n},(_,i)=>`<label>${mode==='equal'?'Recipient':'Place'} ${i+1}<select required name="place"><option value="">Select player</option>${data.eligible.map(r=>`<option value="${esc(r.id)}" ${selected[i]===r.id?'selected':''}>${esc(r.name)} · ${fmt(r.end)} chips</option>`).join('')}</select></label>`).join('');
+      const custom=method==='custom',icm=method==='icm';
+      query('#custom-controls').hidden=!custom;
+      query('#ladder').hidden=!icm;
+      query('#help').textContent=icm?'All active players share the pool according to their stacks and the remaining prizes. Check chip counts before saving.'+
+        (data.sum('delta')?' Warning: ending stacks differ from purchases by '+fmt(data.sum('delta'))+' chips.':''):
+        custom?(f.equal.checked?'Select everyone in the chop. Extra cents go in selection order.':'Pick each player once and enter their percentage. Shares must total 100%.'):
+        'Confirm the official finishing order. Initial suggestions use stack size.';
+      const n=icm?0:custom?+f.count.value:standard.length;
+      const selected=custom?customIds:fixedIds;
+      query('#winners').innerHTML=Array.from({length:n},(_,i)=>`<div class="deal-player"><label>${custom?'Recipient '+(i+1):['1st','2nd','3rd'][i]+' place · '+standard[i]+'%'}<select required name="place"><option value="">Select player</option>${data.eligible.map(r=>`<option value="${esc(r.id)}" ${selected[i]===r.id?'selected':''}>${esc(r.name)} · ${fmt(r.end)} chips</option>`).join('')}</select></label>
+      ${custom&&!f.equal.checked?`<label>Share %<input type="number" required min="0" max="100" step="any" name="share" value="${esc(values[i]??'')}"></label>`:''}</div>`).join('');
       refresh();
     }
-    f.namedItem("method").onchange=f.count.onchange=f.ladder.oninput=rebuild;
-    query('#winners').onchange=()=>{selected=new FormData(form).getAll('place');refresh()};
+    form.querySelectorAll('[name=payout]').forEach(box=>box.onchange=()=>{
+      method=box.value;
+      form.querySelectorAll('[name=payout]').forEach(b=>b.checked=b===box);
+      rebuild();
+    });
+    f.count.onchange=f.equal.onchange=rebuild;
+    f.ladder.oninput=refresh;
+    query('#winners').oninput=()=>{
+      const entries=new FormData(form);
+      Object.assign(method==='custom'?customIds:fixedIds,entries.getAll('place'));
+      Object.assign(values,entries.getAll('share'));
+      refresh();
+    };
     form.onsubmit=e=>{
       e.preventDefault();
       if(!db.tournaments.includes(t)||tournamentStatus(t)!=='past'){

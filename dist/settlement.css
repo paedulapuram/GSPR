@@ -26,3 +26,14 @@ dialog.settlement:has(form){max-width:620px}
 .settlement form{display:grid;gap:14px}
 .settlement #winners{display:grid;gap:10px}
 .playerspanel button.seat-edit{display:block;margin-top:6px;padding:6px 10px;font-size:15px}
+
+.settlement .deal-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.settlement .deal-options label,.settlement .equal-option{display:flex;align-items:center;gap:10px;border:1px solid #456157;border-radius:12px;padding:12px;cursor:pointer;font-size:16px}
+.settlement .deal-options input,.settlement .equal-option input{width:20px;height:20px;flex:none;accent-color:var(--green)}
+.settlement .deal-options label:has(:checked),.settlement .equal-option:has(:checked){background:#213c30;border-color:var(--green);color:var(--green)}
+.settlement .deal-options small{display:block;color:#b7c9c0;font-size:13px;margin-top:5px}
+.settlement #custom-controls,.settlement .deal-player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.settlement .deal-player label,.settlement .deal-player select,.settlement #custom-controls label{min-width:0}
+.settlement .deal-player input{width:96px}
+.settlement #total{color:var(--green)}
+@media(max-width:620px){.settlement .deal-options,.settlement #custom-controls{grid-template-columns:1fr}.settlement .deal-options label{padding:9px}.settlement .deal-player input{width:80px}.settlement .deal-player select{width:100%}}

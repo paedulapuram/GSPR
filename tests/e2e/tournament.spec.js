@@ -48,8 +48,18 @@ test('admin can swap seats, skip blinds, finish and save all payout methods',asy
   await expect(page.getByText('Completed',{exact:true})).toBeVisible();
   await click('[data-settle]');
   for(const mode of ['equal','percent','icm']){
-    await page.selectOption('[name=method]',mode);
-    if(mode==='percent')await page.fill('[name=ladder]','40,30,30');
+    const option=page.locator('[name=payout][value='+(mode==='icm'?'icm':'custom')+']');
+    await option.check();
+    await expect(page.locator('[name=payout]:checked')).toHaveCount(1);
+    if(mode==='equal')await page.check('[name=equal]');
+    if(mode==='percent'){
+      await page.uncheck('[name=equal]');
+      await page.selectOption('[name=count]','3');
+      await page.locator('[name=share]').nth(0).fill('40');
+      await expect(page.locator('.settlement [type=submit]')).toBeDisabled();
+      await page.locator('[name=share]').nth(2).fill('30');
+      await expect(page.locator('#total')).toContainText('100% of 100%');
+    }
     await click('.settlement [type=submit]');
     await expect(page.locator('.settlement [data-export]')).toBeVisible();
     expect((await read()).deal.mode).toBe(mode);
