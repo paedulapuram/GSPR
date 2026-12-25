@@ -23,7 +23,7 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   await page.locator('#modal .primary').click();
   await button('Settlement').click();
   const dialog=page.locator('dialog.settlement');
-  const places=dialog.locator('select');
+  const places=dialog.locator('select[name=place]');
   for(let i=0;i<3;i++)await places.nth(i).selectOption({index:i+1});
   await button('Save & generate settlement').click();
   await expect(dialog.locator('tbody tr')).toHaveCount(4);

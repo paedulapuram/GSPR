@@ -21,3 +21,8 @@ dialog.settlement:has(form){max-width:620px}
  .settlement tr{break-inside:avoid}
  .settle-grid{grid-template-columns:repeat(4,1fr)}
 }
+
+.settlement [hidden]{display:none!important}
+.settlement form{display:grid;gap:14px}
+.settlement #winners{display:grid;gap:10px}
+.playerspanel button.seat-edit{display:block;margin-top:6px;padding:6px 10px;font-size:15px}

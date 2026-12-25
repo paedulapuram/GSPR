@@ -19,5 +19,15 @@ for(const p of t.players)for(const e of p.entries)e.paid=true;
 const paid=calculate(t,places);
 assert.equal(paid.receive,90000);assert.equal(paid.collect,0);
 assert.equal(paid.sum('paid'),paid.receive+paid.sum('fees'));
-assert.equal(calculate({...t,players:t.players.slice(0,2)},places.slice(0,2)).unallocated,8000);
+assert.equal(calculate({...t,players:t.players.slice(0,2)},places.slice(0,2)).unallocated,0);
 console.log('Settlement calculations passed');
+
+const chop=calculate(t,['0','1','2','3'],{mode:'equal'});
+assert.deepEqual(chop.prizes,[22500,22500,22500,22500]);
+assert.deepEqual(calculate(t,places,{mode:'percent',ladder:[40,30,30]}).prizes,[36000,27000,27000]);
+assert(!calculate(t,places,{mode:'percent',ladder:[40,30,20]}).valid);
+const icm=calculate(t,places,{mode:'icm',ladder:[100]});
+assert.deepEqual(icm.prizes,[45000,27000,18000]);
+assert.equal(calculate(t,places,{mode:'icm',ladder:[50,30,20]}).unallocated,0);
+assert(!calculate(t,places.slice(1),{mode:'icm',ladder:[60,40]}).valid);
+assert.deepEqual(calculate({...t,players:t.players.slice(0,2)},['0','1'],{mode:'icm',ladder:[60,40]}).prizes,[21000,19000]);
