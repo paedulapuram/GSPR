@@ -1,0 +1,58 @@
+.event-room{--dim:#afc2bf;--edge:#2b3b3c}
+.event-room [hidden]{display:none!important}
+.event-filters,.event-filters>div,.event-blinds,.event-results h4,.event-tools{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.event-filters{border-bottom:1px solid var(--edge);padding-bottom:18px}
+.event-filters>div{gap:5px}
+.event-filters button,.event-tools button{background:transparent;border:0;color:var(--dim);font-size:15px;padding:9px 12px}
+.event-filters button span{opacity:.78;margin-left:4px;font-size:.92em}
+.event-filters button[aria-pressed=true]{background:#293d31;color:var(--green)}
+.event-filters input{width:min(100%,250px);padding:10px 14px;font-size:16px}
+.event-room h2{font-size:23px;margin:23px 0 14px}
+.event-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:20px}
+.event-card{border:1px solid #324240;background:#141e1e;border-radius:19px;overflow:hidden;display:flex;flex-direction:column;--felt:#185642;--accent:#8feec9}
+.event-tone-1{--felt:#253e77;--accent:#b4caff}
+.event-tone-2{--felt:#713728;--accent:#ffcc99}
+.event-cover{position:relative;isolation:isolate;background:radial-gradient(ellipse at 98% 40%,var(--felt),transparent 83%),#122525;padding:20px 34% 19px 22px;min-height:170px}
+.event-cover:before{content:"";position:absolute;inset:0;z-index:-2;background:repeating-radial-gradient(circle at 88% 90%,transparent 0 19px,#ffffff0b 20px 21px);mask-image:linear-gradient(90deg,transparent,#000)}
+.event-art{position:absolute;right:2%;top:50%;transform:translateY(-50%);width:34%;max-width:190px;z-index:-1;filter:drop-shadow(0 9px 9px #0005)}
+.event-badge{display:inline-flex;align-items:center;gap:7px;border-radius:30px;background:#081c1db3;color:var(--accent);padding:5px 10px;font-size:13px;font-weight:700}
+.event-badge:before{content:"";background:currentColor;width:7px;height:7px;border-radius:50%}
+.event-cover h3{font:700 clamp(22px,2vw,28px)/1.12 'Space Grotesk',sans-serif;overflow-wrap:anywhere;margin:12px 0 9px}
+.event-cover p{font-size:15px;line-height:1.5;color:#dfebe8;overflow-wrap:anywhere}
+.event-body{padding:19px 21px 10px;display:flex;flex-direction:column;flex:1}
+.event-stats{display:grid;grid-template-columns:1.22fr 1fr .9fr}
+.event-stats div+div{border-left:1px solid var(--edge);padding-left:14px}
+.event-stats small,.event-results h4{color:var(--dim);font-size:13px;letter-spacing:.055em;text-transform:uppercase}
+.event-stats strong{display:block;font:700 23px 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
+.event-stats div:first-child strong{color:var(--accent)}
+.event-blinds,.event-note{font-size:15px;color:var(--dim);overflow-wrap:anywhere;margin:16px 0}
+.event-blinds{border-bottom:1px solid var(--edge);padding-bottom:16px}
+.event-blinds b{color:#e9f1f0;font-variant-numeric:tabular-nums}
+.event-note{margin-top:0}
+.event-results{margin-bottom:18px}
+.event-results h4{margin:0 0 9px}
+.event-results h4 span{font-size:13px;letter-spacing:0;text-transform:none;color:var(--accent)}
+.event-results>div{display:grid;grid-template-columns:1fr auto minmax(72px,auto);gap:12px;padding:5px 0;font-size:16px;overflow-wrap:anywhere}
+.event-results span{color:var(--dim)}
+.event-results strong{text-align:right}
+.event-actions{margin-top:auto;display:grid;grid-template-columns:1.25fr 1fr;gap:9px}
+.event-actions button{padding:12px 4px;font-size:15px;min-height:44px}
+.event-tools{margin-top:8px;gap:4px}
+.event-tools button{padding:9px 0;font-size:14px}
+.event-tools button:last-child{color:#ffac9c}
+.event-room>a{display:inline-block;margin:24px 0;color:#92dfc0}
+.event-empty{padding:36px 15px;color:var(--dim);text-align:center}
+@media(max-width:650px){
+.event-filters>div{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.event-filters input{width:100%}
+.event-body{padding:16px 13px 8px}
+.event-cover{padding:16px 33% 16px 14px}
+.event-stats strong{font-size:20px}
+.event-stats div+div{padding-left:8px}
+.event-tools button{font-size:13px}
+}
+
+body:has(.event-room) .topbar{gap:18px;flex-wrap:wrap;height:auto;min-height:76px;padding-block:12px}
+body:has(.event-room) .topbar .row{white-space:nowrap}
+body:has(.event-room) .topbar select{width:min(100%,360px)}
+@media(min-width:1000px){.event-cover{min-height:202px}}
