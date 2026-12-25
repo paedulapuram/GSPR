@@ -105,3 +105,28 @@ test('venue welcome, both warnings once and two buzzer pulses at zero',async({pa
   expect(result.pulses).toBe(2);
   expect(result.level).toBe(1);
 });
+test('blind schedule toggles back to the same running tournament and buy-ins',async({page,baseURL})=>{
+  await page.goto(baseURL);
+  await page.evaluate(()=>{
+    sessionStorage.setItem('gspr.admin','yes');
+    const t={id:'nav',name:'Navigation',venue:'Room',date:'2025-12-25',tableCount:1,buy:100,stack:20000,fee:0,
+      minutes:25,every:6,breakmin:10,level:0,remaining:1500,running:true,ends:Date.now()+1500000,
+      levels:BlindLibrary.get('kupozi25').levels,players:[{name:'Alex',id:'alex',chips:20000,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]}]};
+    localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+  });
+  await page.reload();
+  await page.click('[data-open-live]');
+  const before=await page.evaluate(()=>current());
+  const toggle=page.getByRole('button',{name:'Current blind levels',exact:true});
+  for(const back of [toggle,page.locator('[data-action=back-to-event]')]){
+    await expect(toggle).toHaveAttribute('aria-pressed','false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed','true');
+    await expect(toggle).toHaveClass(/primary/);
+    await expect(page.locator('.panel.structure')).toBeVisible();
+    await back.click();
+    await expect(toggle).toHaveAttribute('aria-pressed','false');
+    await expect(page.locator('[data-player=alex]').first()).toBeVisible();
+    expect(await page.evaluate(()=>current())).toEqual(before);
+  }
+});
