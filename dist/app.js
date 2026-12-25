@@ -631,14 +631,14 @@ function enableBell(){
 function buzz(){
   if(!bellContext||bellContext.state!=='running')return;
   const ctx=bellContext;
-  for(const offset of [0,.32]){
+  for(const offset of [0,1.1]){
     const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+offset;
     osc.type='square';osc.frequency.value=520;
     gain.gain.setValueAtTime(0,at);
     gain.gain.linearRampToValueAtTime(.07,at+.01);
-    gain.gain.linearRampToValueAtTime(0,at+.24);
+    gain.gain.linearRampToValueAtTime(0,at+.89);
     osc.connect(gain).connect(ctx.destination);
-    osc.start(at);osc.stop(at+.25);
+    osc.start(at);osc.stop(at+.9);
   }
 }
 function welcome(t){
