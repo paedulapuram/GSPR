@@ -39,7 +39,7 @@ function settlementData(t, places = [], deal=t.deal) {
     const delta = end-bought;
     return {id:p.id,name:p.name,entered:entries.length>0,initial:amount('buyin'),
       rebuys:entries.filter(e=>e.kind==='rebuy').length,rebuy:amount('rebuy'),addon:amount('addon'),
-      fees,buys,cost:buys+fees,paid,bought,end,delta,chipValue:t.stack?Math.round(delta*cents(t.buy)/t.stack):0};
+      fees,buys,cost:buys+fees,paid,foodCollected:p.foodCollected||0,bought,end,delta,chipValue:t.stack?Math.round(delta*cents(t.buy)/t.stack):0};
   });
   const sum = key => rows.reduce((n,r)=>n+r[key],0);
   const pool = sum('buys');
@@ -98,7 +98,10 @@ function settlementData(t, places = [], deal=t.deal) {
     r.prize=prizes[r.place-1]||0;
     r.net=r.prize-r.cost;
     r.totalCost=r.cost+r.foodShare;
-    r.beforeTransfers=r.net+r.paid+r.adjustment;
+    // A buyer's own share is already covered by spending at the vendor.
+    r.covered=r.paid+r.foodCollected+Math.min(r.foodPaid,r.foodShare);
+    r.purchasePending=Math.max(0,r.totalCost-r.covered);
+    r.beforeTransfers=r.net+r.paid+r.foodCollected+r.adjustment;
     const transfer=t.transfers?.find(x=>x.id===r.id);
     r.received=transfer?.received||0;
     r.sent=transfer?.sent||0;
@@ -326,7 +329,7 @@ function openSettlement(t,foodOnly=false,purchase=null){
           <h3>Prize pool · ${cash(draft.pool)}</h3><p>${esc(form.querySelector('#total').textContent)}</p>
           <div class="settle-grid">${recipients.join('')}</div>
           <h3>Player costs and food adjustments</h3>
-          <div class="settle-grid">${draft.rows.map(r=>`<div><strong>${esc(r.name)}</strong>Purchases ${cash(r.cost)} · Paid ${cash(r.paid)}${draft.deal.food?`<br>Food paid ${cash(r.foodPaid)} · Share ${cash(r.foodShare)} · Adjustment ${signedCash(r.adjustment)}`:''}</div>`).join('')}</div>
+          <div class="settle-grid">${draft.rows.map(r=>`<div><strong>${esc(r.name)}</strong>Purchases ${cash(r.cost)} · Paid ${cash(r.paid)}${draft.deal.food?`<br>Food purchase ${cash(r.foodPaid)} · Share collected ${cash(r.foodCollected)} · Share ${cash(r.foodShare)} · Adjustment ${signedCash(r.adjustment)}`:''}</div>`).join('')}</div>
           <p>Final balances will appear once the highlighted issues are resolved.</p>
           <button disabled data-confirm>Confirm settlement</button>`;
         closeButton();
@@ -353,19 +356,19 @@ function openSettlement(t,foodOnly=false,purchase=null){
     const d=preview||data, sum=d.sum;
     const method=d.mode==='amount'?'Specific amounts':d.mode==='icm'?'ICM ('+d.ladder.join(' / ')+'%)':d.mode==='equal'?'Equal chop':(preview?.deal||t.deal)?.mode==='standard'?'Finishing positions':'Percentages';
     const balance=r=>r.due>0?'Receive '+cash(r.due):r.due<0?'Owe '+cash(-r.due):'Settled';
-    const columns=['Player','Place','Buy-in','Rebuys','Rebuy cost','Add-on','Fees','Total cost','Paid','Chips bought','Chips left','Net chips','Chip value Δ','Prize','Poker net','Food paid','Food share','Food adjustment','Settlement','Cost incl. food','Before transfers','Player received','Player paid at settlement'];
-    const cells=r=>[r.name,r.place?(d.mode==='percent'?r.place:d.mode==='equal'?'Chop':d.mode==='amount'?'Fixed':'ICM'):'—',cash(r.initial),r.rebuys,cash(r.rebuy),cash(r.addon),cash(r.fees),cash(r.cost),cash(r.paid),fmt(r.bought),fmt(r.end),fmt(r.delta),signedCash(r.chipValue),cash(r.prize),signedCash(r.net),cash(r.foodPaid),cash(r.foodShare),signedCash(r.adjustment),balance(r),cash(r.totalCost),signedCash(r.beforeTransfers),cash(r.received),cash(r.sent)];
-    const totals=['Totals','',cash(sum('initial')),sum('rebuys'),cash(sum('rebuy')),cash(sum('addon')),cash(sum('fees')),cash(sum('cost')),cash(sum('paid')),fmt(sum('bought')),fmt(sum('end')),fmt(sum('delta')),signedCash(sum('chipValue')),cash(sum('prize')),signedCash(sum('net')),cash(sum('foodPaid')),cash(sum('foodShare')),signedCash(sum('adjustment')),'',cash(sum('totalCost')),signedCash(sum('beforeTransfers')),cash(sum('received')),cash(sum('sent'))];
+    const columns=['Player','Place','Buy-in','Rebuys','Rebuy cost','Add-on','Fees','Total cost','Paid','Chips bought','Chips left','Net chips','Chip value Δ','Prize','Poker net','Food paid','Food share','Food adjustment','Settlement','Total purchase','Food share collected','Purchase pending','Before transfers','Player received','Player paid at settlement'];
+    const cells=r=>[r.name,r.place?(d.mode==='percent'?r.place:d.mode==='equal'?'Chop':d.mode==='amount'?'Fixed':'ICM'):'—',cash(r.initial),r.rebuys,cash(r.rebuy),cash(r.addon),cash(r.fees),cash(r.cost),cash(r.paid),fmt(r.bought),fmt(r.end),fmt(r.delta),signedCash(r.chipValue),cash(r.prize),signedCash(r.net),cash(r.foodPaid),cash(r.foodShare),signedCash(r.adjustment),balance(r),cash(r.totalCost),cash(r.foodCollected),cash(r.purchasePending),signedCash(r.beforeTransfers),cash(r.received),cash(r.sent)];
+    const totals=['Totals','',cash(sum('initial')),sum('rebuys'),cash(sum('rebuy')),cash(sum('addon')),cash(sum('fees')),cash(sum('cost')),cash(sum('paid')),fmt(sum('bought')),fmt(sum('end')),fmt(sum('delta')),signedCash(sum('chipValue')),cash(sum('prize')),signedCash(sum('net')),cash(sum('foodPaid')),cash(sum('foodShare')),signedCash(sum('adjustment')),'',cash(sum('totalCost')),cash(sum('foodCollected')),cash(sum('purchasePending')),signedCash(sum('beforeTransfers')),cash(sum('received')),cash(sum('sent'))];
     const ordered=d.rows.slice().sort((a,b)=>(a.place||Infinity)-(b.place||Infinity));
     const lines=ordered.map(cells);
     const row=(values,tag='td')=>'<tr>'+values.map(v=>`<${tag}>${esc(v)}</${tag}>`).join('')+'</tr>';
-    const reconciliation='Collected '+cash(sum('paid')+sum('sent'))+' + to collect '+cash(d.collect)+' = already paid out '+cash(sum('received'))+' + to pay '+cash(d.receive)+' + fees '+cash(sum('fees'))+' + unallocated '+cash(d.unallocated);
+    const reconciliation='Collected '+cash(sum('paid')+sum('foodCollected')+sum('sent'))+' + to collect '+cash(d.collect)+' = already paid out '+cash(sum('received'))+' + to pay '+cash(d.receive)+' + fees '+cash(sum('fees'))+' + unallocated '+cash(d.unallocated);
     dialog.innerHTML=title+`${preview?'<h3 data-preview>Preview · Not saved</h3>':''}<div class="settle-grid">${[['Prize pool',cash(d.pool)],['Chips purchased',fmt(sum('bought'))],['Chips left',fmt(sum('end'))],['To pay / collect',cash(d.receive)+' / '+cash(d.collect)]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>
       <h3>In the money · ${method}</h3><div class="settle-grid">${ordered.filter(r=>r.place).map(r=>`<div><small>${d.mode==='percent'?'#'+r.place+' · ':''}${+d.shares[r.place-1].toFixed(3)}%</small><strong>${esc(r.name)} · ${cash(r.prize)}</strong></div>`).join('')}</div>
       ${d.unallocated?'<p class="warn">Fewer than three entrants. Unfilled prize shares remain unallocated. Review before paying.</p>':''}
       ${sum('delta')?'<p class="warn">Ending stacks differ from chips purchased by '+fmt(sum('delta'))+' chips. Check final counts under Update stacks.</p>':''}
       ${d.bill?`<h3>Food bill · ${cash(d.bill)} shared by ${d.participants}</h3><p>Food adjustment = amount spent − individual share. A credit reduces what a player owes or increases what they receive.</p>`:''}
-      <h3>Final balances</h3><div class="settle-grid">${ordered.map(r=>`<div><b>${esc(r.name)}</b><strong>${balance(r)}</strong>${d.bill?`<small>Food paid ${cash(r.foodPaid)} · Share ${cash(r.foodShare)} · Adjustment ${signedCash(r.adjustment)}</small>`:''}</div>`).join('')}</div>
+      <h3>Final balances</h3><div class="settle-grid">${ordered.map(r=>`<div><b>${esc(r.name)}</b><strong>${balance(r)}</strong>${d.bill?`<small>Food purchase ${cash(r.foodPaid)} · Share collected ${cash(r.foodCollected)} · Share ${cash(r.foodShare)} · Adjustment ${signedCash(r.adjustment)}</small>`:''}</div>`).join('')}</div>
       <div class="row between"><h3>Player settlement sheet</h3><div class="row">${preview?'':'<button data-edit>Edit settlement</button><button data-print>Print / PDF</button><button class="primary" data-export>Export CSV</button>'}</div></div>
       <div class="tablewrap"><table><thead>${row(columns,'th')}</thead><tbody>${lines.map(l=>row(l)).join('')}</tbody><tfoot>${row(totals)}</tfoot></table></div>
       <p>${reconciliation}</p><small>Poker net = prize − purchases and fees. Settlement includes the food adjustment, accounts for paid purchases and deducts recorded settlement payments. Chip value uses ${cash(Math.round(t.buy*100))} per ${fmt(t.stack)} chips for comparison only. It is excluded from payouts.</small>`;

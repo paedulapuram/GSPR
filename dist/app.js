@@ -1034,9 +1034,7 @@ function players(t,full){
      <option value="pending" ${done?'':'selected'}>Pending</option>
      <option value="settled" ${done?'selected':''}>Settled</option>
    </select>`;
-   const describe=n=>n>0?'Receive '+dollars(n):n<0?'Pay '+dollars(n):'Even';
-   return `     <td>${confirmed?'':'<small>Before prizes</small><br>'}${describe(r.beforeTransfers)}</td>
-     <td><small>Received ${dollars(r.received)}<br>Paid ${dollars(r.sent)}</small><br><button data-transfer="${esc(p.id)}" aria-label="Edit settled amounts for ${esc(p.name)}">Edit amounts</button></td>
+   return `     <td><small>Received ${dollars(r.received)}<br>Paid ${dollars(r.sent)}</small><br><button data-transfer="${esc(p.id)}" aria-label="Edit settled amounts for ${esc(p.name)}">Edit amounts</button></td>
      <td class="balance-cell">${confirmed?'':'<small>Provisional</small><br>'}<strong style="color:${r.due<0?'#ffcc8c':'var(--green)'}">${label} ${amount}</strong>${status}</td>`;
  }
  const paymentSummary=finished&&balances?(confirmed?`<p>Settled · ${settled.size} / ${t.players.length} · Outstanding to collect ${dollars(balances.rows.reduce((n,r)=>n+(settled.has(r.id)?0:Math.max(0,-r.due)),0))} · Outstanding to pay ${dollars(balances.rows.reduce((n,r)=>n+(settled.has(r.id)?0:Math.max(0,r.due)),0))}</p>`:'<p>Provisional balances include payments and food, before prizes. Mark payments made outside GSPR. Changed balances return to Pending.</p>'):'';
@@ -1046,20 +1044,19 @@ function players(t,full){
    const r=balances?.rows.find(x=>x.id===p.id);
    if(!r)return '<td>—</td><td>—</td><td>'+rosterStack(t,p,s)+'</td><td>—</td><td>—</td><td>—</td>';
    const net=r.prize-r.totalCost;
-   const partial=p.entries.some(e=>e.paid)&&p.entries.some(e=>!e.paid);
-   const paid=p.entries.every(e=>e.paid);
+   const paid=!r.purchasePending;
    const name=esc(p.name),id=esc(p.id);
    const signed=n=>(n<0?'−':n>0?'+':'')+dollars(n);
    return `<td class="food-cell"><strong>${dollars(r.foodShare)}</strong>${r.foodPaid?`<br><small>Paid ${dollars(r.foodPaid)}<br>Credit ${signed(r.adjustment)}</small>`:''}</td>
-     <td><strong>${dollars(r.totalCost)}</strong></td>
+     <td class="total-purchase"><strong>${dollars(r.totalCost)}</strong>
+       ${r.totalCost||r.foodCollected?`<select class="seat-choice" data-buy-status="${id}" aria-label="Total purchase for ${name}">
+       <option value="pending" ${paid?'':'selected'}>Pending</option>
+       <option value="paid" ${paid?'selected':''}>Paid</option></select>
+       <small>Covered ${dollars(r.covered)}<br>Outstanding ${dollars(r.purchasePending)}</small>`:'<small>No purchases</small>'}</td>
      <td>${rosterStack(t,p,s)}${!p.out&&p.entries.length?`<br><button class="edit-count" data-count-player="${id}" aria-label="Edit stack for ${name}">Edit stack</button>`:''}</td>
      <td>${confirmed?dollars(r.prize):'Pending'}</td>
      <td><strong style="color:${net<0?'#ffcc8c':'var(--green)'}">${confirmed?signed(net):'Pending'}</strong></td>
-     <td>${p.entries.length?`<select class="seat-choice" data-buy-status="${id}" aria-label="Buy-ins paid for ${name}">
-       ${partial?'<option selected disabled>Partial</option>':''}
-       <option value="pending" ${!partial&&!paid?'selected':''}>Pending</option>
-       <option value="paid" ${paid?'selected':''}>Paid</option></select>
-       <small>${dollars(r.paid)} of ${dollars(r.cost)}</small>`:'No entries'}</td>${balanceCell(p)}`;
+     ${balanceCell(p)}`;
  }
  const buyers=balances?.rows.filter(r=>r.foodPaid)||[];
  const buyer=buyers.length===1?buyers[0]:null;
@@ -1068,9 +1065,9 @@ function players(t,full){
    ${balances?.rows.map(r=>`<option value="${esc(r.id)}" data-spent="${r.foodPaid}" ${buyer===r?'selected':''}>${esc(r.name)}</option>`).join('')||''}</select></label>
    <label>Amount paid ($)<input name="amount" type="number" min="0" step="0.01" required placeholder="0.00" value="${buyer?(buyer.foodPaid/100).toFixed(2):''}"></label>
    <button type="submit">Review food split</button>
-   <small>${buyers.length?buyers.map(r=>esc(r.name)+' paid '+dollars(r.foodPaid)).join(' · '):'Buyers share the bill by default.'}<br>Net profit / loss = prize − total including food. Reimbursements affect the balance only.</small>
+   <small>${buyers.length?buyers.map(r=>esc(r.name)+' paid '+dollars(r.foodPaid)).join(' · '):'Buyers share the bill by default.'}<br>Total purchase includes entries, fees and food. Paid covers the outstanding purchase. Net profit / loss = prize − total purchase. Reimbursements affect the balance only.</small>
  </form>`;
- return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2><p class="muted" style="font-size:14px;margin-top:8px">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons · Collected ${money(t.players.flatMap(p=>p.entries).filter(e=>e.paid).reduce((sum,e)=>sum+e.buy+e.fee,0))}</p>${paymentSummary}${food?`<p>Food bill ${dollars(food.bill)} · ${food.participants} sharing</p>`:''}</div><div class="row player-tools"><button data-action="food-bill" ${t.players.length?'':'disabled'}>${food?'Edit food bill':'Add food bill'}</button>${t.tableCount||t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>${t.players.length?`${mealBar}<div class="tablewrap"><table class="purchase-roster"><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th><th>Food share</th><th>Total incl. food</th><th>Chip stack</th><th>Prize money</th><th>Net profit / loss</th><th>Buy-ins paid</th>${finished&&balances?'<th>Pay / Receive</th><th>Amount settled</th><th>Remaining · Status</th>':''}<th>Status</th><th>Manage</th></tr></thead><tbody>${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td><td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td>${financialCells(p)}<td>${rosterStatus(p)}${finished&&settled.has(p.id)&&!confirmed?'<br><small>Provisional · Settled</small>':confirmed?(settled.has(p.id)?'<br><small>Settled</small>':'<br><small>Settlement pending</small>'):p.entries.some(e=>!e.paid)?'<br><small style="color:#e8bc7f">Payment pending</small>':''}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
+ return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2><p class="muted" style="font-size:14px;margin-top:8px">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons · Purchases collected ${dollars(balances?balances.sum('paid')+balances.sum('foodCollected'):0)}</p>${paymentSummary}${food?`<p>Food bill ${dollars(food.bill)} · ${food.participants} sharing</p>`:''}</div><div class="row player-tools"><button data-action="food-bill" ${t.players.length?'':'disabled'}>${food?'Edit food bill':'Add food bill'}</button>${t.tableCount||t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>${t.players.length?`${mealBar}<div class="tablewrap"><table class="purchase-roster"><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th><th>Food share</th><th>Total purchase</th><th>Chip stack</th><th>Prize money</th><th>Net profit / loss</th>${finished&&balances?'<th>Amount settled</th><th>Remaining · Pay / Receive</th>':''}<th>Status</th><th>Manage</th></tr></thead><tbody>${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td><td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td>${financialCells(p)}<td>${rosterStatus(p)}${finished&&settled.has(p.id)&&!confirmed?'<br><small>Provisional · Settled</small>':confirmed?(settled.has(p.id)?'<br><small>Settled</small>':'<br><small>Settlement pending</small>'):balances?.rows.find(r=>r.id===p.id)?.purchasePending?'<br><small style="color:#e8bc7f">Payment pending</small>':''}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
 function blindToggle(){
   const selected=view==='tournament-structure';
   return `<button data-action="current-structure" aria-pressed="${selected}" class="${selected?'primary':''}">${selected?'<span aria-hidden="true">✓ </span>':''}Current blind levels</button>`;
@@ -1096,7 +1093,7 @@ function editTransfers(t,id){
   const cash=n=>'$'+(Math.abs(n)/100).toFixed(2);
   modal('Settlement · '+esc(r.name),`
     <p>${before.valid?'Prize '+cash(r.prize):'Prize pending'} · Total cost including food ${cash(r.totalCost)}</p>
-    <p>Buy-ins already paid ${cash(r.paid)} · Food paid ${cash(r.foodPaid)}</p>
+    <p>Buy-ins paid ${cash(r.paid)} · Food share collected ${cash(r.foodCollected)} · Food purchased ${cash(r.foodPaid)}</p>
     <p>Enter cumulative settlement payments only. Exclude buy-ins and food purchases already recorded above.</p>
     ${field('Player received ($)','received',(r.received/100).toFixed(2),'number','min="0" step="0.01"')}
     ${field('Player paid toward settlement ($)','sent',(r.sent/100).toFixed(2),'number','min="0" step="0.01"')}
@@ -1152,6 +1149,11 @@ function bind(){
     if(!signed||!p)return;
     const paid=select.value==='paid';
     if(p.entries.some(e=>e.paid)&&p.entries.some(e=>!e.paid)&&!confirm('Replace partial payments for '+p.name+'? Use Manage for individual purchases.')){render();return}
+    const r=settlementData(t,t.podium).rows.find(row=>row.id===p.id);
+    if(!r)return;
+    if(!paid&&r.foodPaid>=r.foodShare&&r.foodShare&&!r.cost){render();return toast('This share is covered by the food purchase. Edit the food bill to change it.');}
+    if(paid)p.foodCollected=r.foodCollected+Math.max(0,r.foodShare-r.foodPaid-r.foodCollected);
+    else delete p.foodCollected;
     for(const entry of p.entries)entry.paid=paid;
     save();render();
   });
