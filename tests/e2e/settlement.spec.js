@@ -1,3 +1,8 @@
+async function recordPurchase(page,name,amount){
+ await page.getByLabel('Edit total purchase paid for '+name,{exact:true}).click();
+ await page.fill('[name=purchaseAmount]',amount);
+ await page.getByRole('button',{name:'Save payment'}).click();
+}
 const { test, expect } = require('@playwright/test');
 
 test('settlement is gated, saved per tournament and exportable', async ({page})=>{
@@ -149,24 +154,25 @@ test('food on the roster preserves prizes and entries',async({page})=>{
  delete after.deal.food;
  expect(after).toEqual(before);
  const buyerRow=page.locator('.purchase-roster tbody tr').filter({hasText:'Buyer'});
- await expect(buyerRow.locator('.purchase-net')).toHaveText('−$100.00');
+ await expect(buyerRow.locator('.purchase-net')).toHaveText('−$123.35');
+ await expect(buyerRow.locator('.purchase-paid strong')).toHaveText('$0.00');
  await page.getByLabel('Edit stack for Buyer').click();
  await page.fill('#modal [name=chips]','55000');
  await page.click('#modal .primary');
  await expect(buyerRow).toContainText('55,000');
- await page.getByLabel('Total purchase for Buyer').selectOption('paid');
+ await recordPurchase(page,'Buyer','100');
  await expect(buyerRow).toContainText('Receive $186.76');
- await expect(buyerRow.locator('.purchase-net')).toHaveText('$0.00');
- const guest=page.getByLabel('Total purchase for Guest 0',{exact:true});
- await guest.selectOption('paid');
+ await expect(buyerRow.locator('.purchase-net')).toHaveText('−$23.35');
+
+ await recordPurchase(page,'Guest 0','123.35');
  const readGuest=()=>page.evaluate(()=>settlementData(current(),current().podium).rows[0]);
  expect(await readGuest()).toMatchObject({foodCollected:2335,paid:10000,totalCost:12335,due:45000,purchasePending:0});
- await guest.selectOption('pending');
+ await recordPurchase(page,'Guest 0','0');
  expect(await readGuest()).toMatchObject({foodCollected:0,paid:0,due:32665,purchasePending:12335});
- await guest.selectOption('paid');
+ await recordPurchase(page,'Guest 0','123.35');
  await page.reload();
  await page.click('[data-open-live]');
- await expect(guest).toHaveValue('paid');
+ await expect(page.locator('.purchase-roster tbody tr').filter({hasText:'Guest 0'}).locator('.purchase-paid')).toContainText('Paid');
  await page.reload();
  await page.click('[data-settle]');
  await expect(page.locator('.settlement')).toContainText('Food bill · $210.11 shared by 9');
@@ -217,7 +223,11 @@ test('each player can record partial settlements and overpayments separately fro
  await expect(row).toContainText('$212.50');
  await expect(row.locator('.purchase-paid strong')).toHaveText('$350.00');
  await expect(row.locator('.purchase-net')).toHaveText('+$189.16');
- await row.locator('[data-buy-status]').selectOption('paid');
+ await expect(row.locator('.purchase-paid')).toContainText('Pending $23.34');
+ await recordPurchase(page,'A','87.65');
+ await expect(row.locator('.purchase-paid')).toContainText('Pending $285.69');
+ await expect(row.locator('.purchase-net')).toHaveText('−$73.19');
+ await recordPurchase(page,'A','373.34');
  await expect(row.locator('.purchase-paid strong')).toHaveText('$373.34');
  await expect(row.locator('.purchase-net')).toHaveText('+$212.50');
  await expect(row.locator('.balance-cell')).toContainText('Receive $212.50');
@@ -225,7 +235,7 @@ test('each player can record partial settlements and overpayments separately fro
  await expect(page.locator('#balance-report')).toContainText('A · Total purchase $373.34 / Total purchase paid $373.34');
  const firstImage=await page.locator('#balance-report img').getAttribute('src');
  await page.getByLabel('Close report').click();
- await page.evaluate(()=>{delete current().players[0].foodCollected;save();render()});
+ await recordPurchase(page,'A','350');
  await page.click('[data-action=generate-settlements]');
  await expect(page.locator('#balance-report')).toContainText('A · Total purchase $373.34 / Total purchase paid $350.00');
  await expect(page.locator('#balance-report')).toContainText('A +$189.16');
@@ -295,7 +305,7 @@ test('roster prize editor updates net, status and outstanding balance without ch
     expect(await page.evaluate(()=>current().deal.mode)).toBe(method==='custom'?'percent':method);
   }
   await expect(first).toContainText('$250.00');
-  await expect(first.locator('.purchase-net')).toHaveText('+$150.00');
+  await expect(first.locator('.purchase-net')).toHaveText('+$130.00');
   await expect(first.locator('.balance-cell')).toContainText('Receive $170.00');
   await page.click('[data-action=generate-settlements]');
   await expect(page.locator('#balance-report')).toContainText('Receive · 2  +$200.00');

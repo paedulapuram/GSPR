@@ -33,7 +33,7 @@ function settlementData(t, places = [], deal=t.deal) {
     const amount = kind => total(e=>e.kind===kind?cents(e.buy):0);
     const fees = total(e=>cents(e.fee));
     const buys = total(e=>cents(e.buy));
-    const paid = total(e=>e.paid?cents(e.buy)+cents(e.fee):0);
+    const paid = total(e=>e.paid?cents(e.buy)+cents(e.fee):(e.partialPaid||0));
     const bought = total(e=>Number(e.chips));
     const end = p.out ? 0 : Number(p.chips);
     const delta = end-bought;
@@ -99,11 +99,12 @@ function settlementData(t, places = [], deal=t.deal) {
     r.net=r.prize-r.cost;
     r.totalCost=r.cost+r.foodShare;
     // A buyer's own share is already covered by spending at the vendor.
-    r.covered=r.paid+r.foodCollected+Math.min(r.foodPaid,r.foodShare);
-    r.purchasePending=Math.max(0,r.totalCost-r.covered);
+    r.covered=r.paid+r.foodCollected;
+    r.ownFoodCredit=Math.min(r.foodPaid,r.foodShare);
+    r.purchasePending=Math.max(0,r.totalCost-r.covered-r.ownFoodCredit);
     r.purchaseNet=r.prize-r.totalCost+r.covered;
     r.foodReimbursement=Math.max(0,r.foodPaid-r.foodShare);
-    r.beforeTransfers=r.purchaseNet+r.foodReimbursement;
+    r.beforeTransfers=r.purchaseNet+r.ownFoodCredit+r.foodReimbursement;
     const transfer=t.transfers?.find(x=>x.id===r.id);
     r.received=transfer?.received||0;
     r.sent=transfer?.sent||0;
