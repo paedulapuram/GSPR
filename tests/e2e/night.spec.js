@@ -39,13 +39,7 @@ test('25 minute TV clock, purchases, announcements and selected ICM',async({page
   await save();
   const speech=await page.evaluate(()=>spoken);
   expect(speech).toHaveLength(3);
-  expect(speech[0]).toContain('25 minutes');
-  expect(speech[0]).toContain('Welcome to Poker Gate!');
-  expect(speech[0]).toContain('A warm welcome to A, B, C, D, and E!');
-  expect(speech[0]).toContain('The buy-in is $100 for 20,000 chips.');
-  expect(speech[0]).toContain('Rebuys are allowed through level 6.');
-  expect(speech[0]).toContain('One add-on per player, $50 for 15,000 chips.');
-  expect(speech[0]).toMatch(/Good luck, everyone! Shuffle up and deal!$/);
+  expect(speech[0]).toBe('Welcome, everyone, to the Study Poker Tournament! We have 5 players today. A, B, C, D, and E. Rebuys close at the end of Level 5. Each player gets one optional add-on for fifty dollars, worth fifteen thousand chips. No chip-ups or buy-ins after Level 5. Good luck, everyone! Shuffle up and deal!');
   expect(speech[1]).toContain('Level 2. Small blind 200. Big blind 400');
   expect(speech[2]).toContain('E has been eliminated');
   expect(await page.evaluate(()=>[5,6,7].map(level=>!!rebuyClosed({...current(),level})))).toEqual([false,true,true]);
@@ -106,7 +100,8 @@ test('venue welcome, both warnings once and two buzzer pulses at zero',async({pa
   });
   expect(result.lines).toHaveLength(3);
   expect(result.lines[0]).toContain("Kishore's place");
-  expect(result.lines[0]).toContain('Thank you, Kishore');
+  expect(result.lines[0]).toContain("Welcome, everyone, to the Study Poker Tournament at Kishore's place!");
+  expect(result.lines[0]).not.toContain('players today');
   expect(result.lines[1]).toContain('Two minutes remaining in Level 1. Next, Level 2');
   expect(result.lines[2]).toContain('One minute remaining');
   expect(result.pulses).toEqual([.9,2]);

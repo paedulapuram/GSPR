@@ -619,23 +619,14 @@ function speakEvent(t,message){
 }
 function welcomeText(t){
   const venue=t.venue?.trim();
-  const host=venue?.match(/^(.+?)[’']s\s+(?:place|home|house)\.?$/i)?.[1];
-  const opening=t.levels.find(l=>!l.break);
   const names=t.players.map(p=>p.name.trim()).filter(Boolean);
   const rollCall=new Intl.ListFormat('en-US',{type:'conjunction'}).format(names);
-  const chips=n=>Number(n).toLocaleString('en-US')+' chips';
-  const firstBreak=t.levels.findIndex(l=>l.break);
   return [
-    'Welcome to Poker Gate! Today we’re playing '+t.name+(venue?' at '+venue:'')+'.',
-    host?'Thank you, '+host+', for hosting us today!':'Thank you to our hosts today!',
-    names.length?'A warm welcome to '+rollCall+'!':'',
-    'Let’s learn from each other and keep the game friendly.',
-    'The opening level lasts '+opening.seconds/60+' minutes. Small blind '+opening.sb+'. Big blind '+opening.bb+'.'+(opening.ante?' Big blind ante '+opening.ante+'.':''),
-    firstBreak>0?'Our first break is '+t.levels[firstBreak].seconds/60+' minutes after level '+firstBreak+'.':'',
-    t.stack?'The buy-in is '+money(Number(t.buy)+Number(t.fee||0))+' for '+chips(t.stack)+'.':'',
-    t.rebuyStack?'Rebuys are '+money(Number(t.rebuy)+Number(t.rebuyFee||0))+' for '+chips(t.rebuyStack)+'.':'',
-    t.rebuyThrough?'Rebuys are allowed through level '+t.rebuyThrough+'.':'There is no level cutoff for rebuys.',
-    t.addonStack?'One add-on per player, '+money(t.addon)+' for '+chips(t.addonStack)+'.':'',
+    'Welcome, everyone, to the Study Poker Tournament'+(venue?' at '+venue:'')+'!',
+    names.length?'We have '+names.length+(names.length===1?' player':' players')+' today. '+rollCall+'.':'',
+    'Rebuys close at the end of Level 5.',
+    'Each player gets one optional add-on for fifty dollars, worth fifteen thousand chips.',
+    'No chip-ups or buy-ins after Level 5.',
     'Good luck, everyone! Shuffle up and deal!'
   ].filter(Boolean).join(' ');
 }
