@@ -101,7 +101,9 @@ function settlementData(t, places = [], deal=t.deal) {
     // A buyer's own share is already covered by spending at the vendor.
     r.covered=r.paid+r.foodCollected+Math.min(r.foodPaid,r.foodShare);
     r.purchasePending=Math.max(0,r.totalCost-r.covered);
-    r.beforeTransfers=r.net+r.paid+r.foodCollected+r.adjustment;
+    r.purchaseNet=r.prize-r.totalCost+r.covered;
+    r.foodReimbursement=Math.max(0,r.foodPaid-r.foodShare);
+    r.beforeTransfers=r.purchaseNet+r.foodReimbursement;
     const transfer=t.transfers?.find(x=>x.id===r.id);
     r.received=transfer?.received||0;
     r.sent=transfer?.sent||0;

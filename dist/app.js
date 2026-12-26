@@ -1031,6 +1031,10 @@ function balanceImage(name,rows,valid){
  for(const r of rows){
    const paid=r.paid+r.foodCollected+r.sent;
    expected+=paid-r.received;
+   if(r.covered||r.foodPaid){
+     notes.push(r.name+' · Total purchase '+money(r.totalCost)+'   /   Total purchase paid '+money(r.covered));
+     if(r.foodPaid)notes.push('Food bill paid '+money(r.foodPaid)+' · Own share covered '+money(Math.min(r.foodPaid,r.foodShare))+' · Reimbursement '+money(r.foodReimbursement));
+   }
    if(paid||r.received){
      notes.push(r.name+' paid '+money(paid)+' and received '+money(r.received)+'.');
      notes.push('Net collected '+signed(paid-r.received)+'   /   '+(r.amount?'Still to '+(r.amount>0?'receive ':'pay ')+money(r.amount):'Settled'));
@@ -1136,7 +1140,7 @@ function players(t,full){
  function financialCells(p){
    const r=balances?.rows.find(x=>x.id===p.id);
    if(!r)return '<td>—</td><td>—</td><td>—</td><td>'+rosterStack(t,p,s)+'</td><td>—</td><td>—</td><td>—</td>';
-   const net=r.prize-r.totalCost+r.covered;
+   const net=r.purchaseNet;
    const name=esc(p.name),id=esc(p.id);
    const signed=n=>(n<0?'−':n>0?'+':'')+dollars(n);
    return `<td class="food-cell"><strong>${dollars(r.foodShare)}</strong>${r.foodPaid?`<br><small>Paid ${dollars(r.foodPaid)}<br>Credit ${signed(r.adjustment)}</small>`:''}</td>

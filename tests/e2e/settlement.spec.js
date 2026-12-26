@@ -221,7 +221,16 @@ test('each player can record partial settlements and overpayments separately fro
  await expect(row.locator('.purchase-paid strong')).toHaveText('$373.34');
  await expect(row.locator('.purchase-net')).toHaveText('+$212.50');
  await expect(row.locator('.balance-cell')).toContainText('Receive $212.50');
+ await page.click('[data-action=generate-settlements]');
+ await expect(page.locator('#balance-report')).toContainText('A · Total purchase $373.34 / Total purchase paid $373.34');
+ const firstImage=await page.locator('#balance-report img').getAttribute('src');
+ await page.getByLabel('Close report').click();
  await page.evaluate(()=>{delete current().players[0].foodCollected;save();render()});
+ await page.click('[data-action=generate-settlements]');
+ await expect(page.locator('#balance-report')).toContainText('A · Total purchase $373.34 / Total purchase paid $350.00');
+ await expect(page.locator('#balance-report')).toContainText('A +$189.16');
+ expect((await page.locator('#balance-report img').getAttribute('src'))!==firstImage).toBe(true);
+ await page.getByLabel('Close report').click();
  await expect(row).toContainText('Receive $189.16');
  await page.getByLabel('Edit settled amounts for A').click();
  await page.fill('#modal [name=received]','210');
@@ -233,6 +242,7 @@ test('each player can record partial settlements and overpayments separately fro
   await page.click('[data-action=generate-settlements]');
   await expect(page.locator('#balance-report')).toContainText('Pay · 1  -$20.84');
   const report=page.locator('#balance-report');
+  await expect(report).toContainText('Food bill paid $46.68 · Own share covered $23.34 · Reimbursement $23.34');
   await expect(report).toContainText('A paid $350.00 and received $210.00');
   await expect(report).toContainText('Verified difference   +$140.00');
   await expect(report).toContainText('Still to pay $20.84');
