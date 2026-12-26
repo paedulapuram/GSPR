@@ -225,6 +225,40 @@ function toggleSamples(){
     db.tournaments=db.tournaments.filter(t=>!t.sample);
   },'Remove samples');
 }
+function earningsBoard(events){
+  const players=new Map();
+  let scored=0,pending=0;
+  for(const t of events){
+    if(t.sample||tournamentStatus(t)!=='past')continue;
+    const result=t.podium?.length&&typeof settlementData==='function'&&settlementData(t,t.podium);
+    if(!result?.valid||result.unallocated){pending++;continue}
+    scored++;
+    for(const r of result.rows){
+      if(!r.entered)continue;
+      const name=r.name.trim().replace(/\s+/g,' '),key=name.toLowerCase();
+      const p=players.get(key)||{name,games:0,cashes:0,cost:0,prizes:0,net:0};
+      p.games++;
+      if(r.prize>0)p.cashes++;
+      p.cost+=r.cost;
+      p.prizes+=r.prize;
+      p.net=p.prizes-p.cost;
+      players.set(key,p);
+    }
+  }
+  const ranked=[...players.values()].sort((a,b)=>b.net-a.net||a.name.localeCompare(b.name));
+  const cash=n=>(Math.abs(n)/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+  let rank=0;
+  return `<details class="earnings-board" ${ranked.length?'open':''}>
+    <summary>All-time leaderboard <span>${ranked.length} players · ${scored} tournament${scored===1?'':'s'}</span></summary>
+    <p>Net earnings = prizes minus buy-ins, rebuys, add-ons and fees. Food and payments are excluded.${pending?' '+pending+' past tournament'+(pending===1?' awaits':'s await')+' prize confirmation.':''}</p>
+    ${ranked.length?`<div class="earnings-scroll" tabindex="0" role="region" aria-label="Player earnings">
+    <table aria-label="All-time tournament earnings"><thead><tr><th>Rank</th><th>Player</th><th>Played</th><th>In money</th><th>Costs</th><th>Prizes</th><th>Net earnings</th></tr></thead>
+    <tbody>${ranked.map((p,i)=>{
+      if(!i||p.net!==ranked[i-1].net)rank=i+1;
+      return `<tr><td><b class="place-${rank}">${rank}</b></td><td>${esc(p.name)}</td><td>${p.games}</td><td>${p.cashes}</td><td>${cash(p.cost)}</td><td>${cash(p.prizes)}</td><td style="color:${p.net>0?'var(--green)':p.net<0?'#ffb889':'inherit'}">${p.net>0?'+':p.net<0?'−':''}${cash(p.net)}</td></tr>`;
+    }).join('')}</tbody></table></div>`:'<p>Save Prize Money in a completed tournament to see the rankings.</p>'}
+  </details>`;
+}
 function roomOverview(){
   db.tournaments.forEach(sync);
   const groups=[['running','Running tournaments','Live & paused'],['upcoming','Upcoming tournaments','Upcoming'],['past','Past tournaments','Past']];
@@ -233,6 +267,7 @@ function roomOverview(){
   const controls=filter('all','All',list.length)+filter('running','Live & paused',list.filter(t=>tournamentStatus(t)==='running').length)+filter('past','Past',list.filter(t=>tournamentStatus(t)==='past').length);
   return `<section class="event-room">
     ${roomTotals(list)}
+    ${earningsBoard(list)}
     <div class="event-filters"><div>${controls}</div>
       <div class="room-options"><input type="search" aria-label="Search tournaments" placeholder="Search tournaments">
       <select data-sort-events aria-label="Sort tournaments"><option value="date">Date</option><option value="pool">Prize pool</option><option value="players">Player count</option></select>
