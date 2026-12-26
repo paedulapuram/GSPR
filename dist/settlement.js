@@ -132,7 +132,7 @@ function openSettlement(t){
     const icmDefault=active.length>=3?[50,30,20]:active.length===2?[60,40]:[100];
     const methods=[['standard','Finishing positions',standard.join('% / ')+'%'],['custom','Player percentages','Custom or equal split'],['amount','Specific amounts','Exact dollars per player'],['icm','ICM','By remaining stacks']];
     dialog.innerHTML=title+`<h3>Split the ${cash(data.pool)} prize pool</h3>
-    <form><div class="deal-options" role="group" aria-label="Choose one payout method">
+    <form novalidate><div class="deal-options" role="group" aria-label="Choose one payout method">
     ${methods.map(([id,name,hint])=>`<label><input type="checkbox" name="payout" value="${id}" ${id===method?'checked':''}><span>${name}<small>${hint}</small></span></label>`).join('')}</div>
     <div id="custom-controls"><label>Number of recipients<select name="count">${data.eligible.map((_,i)=>'<option>'+(i+1)+'</option>').join('')}</select></label>
     <label class="equal-option"><input type="checkbox" name="equal" ${t.deal?.mode==='equal'?'checked':''}> Divide equally</label></div>
@@ -199,8 +199,24 @@ function openSettlement(t){
         });
       }
       draft.deal=deal;draft.places=places;
+      const problems=[];
+      const invalid=[...form.querySelectorAll(':invalid')].filter(el=>el.matches('input,select')&&!el.disabled);
+      for(const el of invalid){
+        const label=el.getAttribute('aria-label')||el.closest('label')?.firstChild?.textContent||el.name;
+        problems.push(label+' — '+el.validationMessage);
+      }
+      if(!places.length)problems.push('Choose at least one recipient.');
+      if(places.includes(''))problems.push('Choose a player for each place or reduce the recipient count.');
+      if(new Set(places.filter(Boolean)).size<places.filter(Boolean).length)problems.push('A player is listed twice. Select each recipient only once.');
+      if(amounts){
+        const left=data.pool-deal.amounts.reduce((a,b)=>a+b,0);
+        if(left)problems.push((left>0?'Still to allocate ':'Over the prize pool by ')+cash(Math.abs(left))+'.');
+      }
+      if(draft.error)problems.push(draft.error);
+      draft.error=[...new Set(problems)].join(' ');
+      draft.valid=draft.valid&&!draft.error;
       query('[role=alert]').textContent=draft.error;
-      query('[type=submit]').disabled=!draft.valid;
+      query('[type=submit]').textContent='Preview settlement';
       query('#projection').innerHTML=draft.valid?'<h3>Preview · '+cash(draft.pool)+'</h3>'+places.map((id,i)=>{
         const r=data.eligible.find(x=>x.id===id);
         return '<div class="row between"><span>'+esc(r.name)+(mode==='icm'?' · '+fmt(r.end)+' chips':'')+'</span><strong>'+cash(draft.prizes[i])+'</strong></div>';
@@ -251,15 +267,34 @@ function openSettlement(t){
         query('[role=alert]').textContent='Tournament changed. Reopen Settlement.';return;
       }
       refresh();
-      if(!draft.valid)return;
       const previous=[...dialog.childNodes];
       const scroll=dialog.scrollTop;
       const snapshot=JSON.stringify(t);
-      sheet(draft);
+      if(draft.valid)sheet(draft);
+      else{
+        const labels=Array.from(form.querySelectorAll('[name=place]')).filter(el=>el.tagName==='SELECT'||el.checked);
+        const recipients=labels.map((el,i)=>{
+          const name=data.eligible.find(r=>r.id===el.value)?.name||'Select player';
+          const value=draft.mode==='amount'?cash(draft.deal.amounts[i]):draft.mode==='equal'?'Equal share':draft.mode==='icm'?'ICM':(draft.ladder[i]||0)+'%';
+          return '<div><small>Recipient '+(i+1)+'</small><strong>'+esc(name)+' · '+esc(value)+'</strong></div>';
+        });
+        dialog.innerHTML=title+`<h3 data-preview>Draft preview · Not saved</h3>
+          <p class="warn" role="alert">${esc(draft.error)}</p>
+          <button class="primary" data-edit>Back to edit</button>
+          <h3>Prize pool · ${cash(draft.pool)}</h3><p>${esc(form.querySelector('#total').textContent)}</p>
+          <div class="settle-grid">${recipients.join('')}</div>
+          <h3>Player costs and food adjustments</h3>
+          <div class="settle-grid">${draft.rows.map(r=>`<div><strong>${esc(r.name)}</strong>Purchases ${cash(r.cost)} · Paid ${cash(r.paid)}${draft.deal.food?`<br>Food paid ${cash(r.foodPaid)} · Share ${cash(r.foodShare)} · Adjustment ${signedCash(r.adjustment)}`:''}</div>`).join('')}</div>
+          <p>Final balances will appear once the highlighted issues are resolved.</p>
+          <button disabled data-confirm>Confirm settlement</button>`;
+        closeButton();
+        dialog.scrollTop=0;
+      }
       query('[data-edit]').onclick=()=>{
         dialog.replaceChildren(...previous);
         dialog.scrollTop=scroll;
       };
+      if(!draft.valid)return;
       query('[data-confirm]').onclick=()=>{
         if(!db.tournaments.includes(t)||JSON.stringify(t)!==snapshot){
           query('[data-confirm]').disabled=true;

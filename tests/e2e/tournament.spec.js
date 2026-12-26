@@ -56,7 +56,12 @@ test('admin can swap seats, skip blinds, finish and save all payout methods',asy
       await page.uncheck('[name=equal]');
       await page.selectOption('[name=count]','3');
       await page.locator('[name=share]').nth(0).fill('40');
-      await expect(page.locator('.settlement [type=submit]')).toBeDisabled();
+      const beforeDraft58=await page.evaluate(()=>localStorage.getItem('gspr.room.v1'));
+      await page.click('.settlement [type=submit]');
+      await expect(page.locator('.settlement [role=alert]')).not.toBeEmpty();
+      await expect(page.locator('.settlement [data-confirm]')).toBeDisabled();
+      await page.click('.settlement [data-edit]');
+      expect(await page.evaluate(()=>localStorage.getItem('gspr.room.v1'))).toEqual(beforeDraft58);
       await page.locator('[name=share]').nth(2).fill('30');
       await expect(page.locator('#total')).toContainText('100% of 100%');
     }

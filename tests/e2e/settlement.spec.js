@@ -60,7 +60,12 @@ test('food buyers share once, exact payouts preview before saving and survive re
   await page.selectOption('[name=count]','2');
   await page.locator('[name=dollars]').first().fill('250');
   await page.locator('[name=dollars]').last().fill('149');
-  await expect(page.locator('.settlement [type=submit]')).toBeDisabled();
+  const beforeDraft62=await page.evaluate(()=>localStorage.getItem('gspr.room.v1'));
+  await page.click('.settlement [type=submit]');
+  await expect(page.locator('.settlement [role=alert]')).not.toBeEmpty();
+  await expect(page.locator('.settlement [data-confirm]')).toBeDisabled();
+  await page.click('.settlement [data-edit]');
+  expect(await page.evaluate(()=>localStorage.getItem('gspr.room.v1'))).toEqual(beforeDraft62);
   await page.locator('[name=dollars]').last().fill('150');
   await page.check('[name=food]');
   await page.selectOption('[name=buyer]',{label:'Prashu'});
@@ -69,7 +74,12 @@ test('food buyers share once, exact payouts preview before saving and survive re
   await expect(page.getByLabel('Food share for Prashu')).toHaveAttribute('placeholder','52.50');
   await expect(page.locator('[data-adjust]').first()).toHaveText('+$157.50');
   await page.getByLabel('Food share for Prashu').fill('211');
-  await expect(page.locator('.settlement [type=submit]')).toBeDisabled();
+  const beforeDraft76=await page.evaluate(()=>localStorage.getItem('gspr.room.v1'));
+  await page.click('.settlement [type=submit]');
+  await expect(page.locator('.settlement [role=alert]')).not.toBeEmpty();
+  await expect(page.locator('.settlement [data-confirm]')).toBeDisabled();
+  await page.click('.settlement [data-edit]');
+  expect(await page.evaluate(()=>localStorage.getItem('gspr.room.v1'))).toEqual(beforeDraft76);
   await page.getByLabel('Food share for Prashu').fill('30');
   await expect(page.getByLabel('Food share for Chandu')).toHaveAttribute('placeholder','60.00');
   await page.click('.settlement [type=submit]');
