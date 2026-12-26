@@ -157,17 +157,3 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
  .list-mode .event-cover{min-height:0}
  .list-mode .event-cover h3{margin:8px 0}
 }
-
-.points-board{max-width:960px;background:#131e1d;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.points-board table{width:100%;min-width:0;table-layout:fixed;font-variant-numeric:tabular-nums}
-.points-board :is(th,td){padding:15px clamp(8px,2vw,24px);text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:650}
-.points-board th{background:#20332f;font-size:clamp(12px,1.4vw,16px)}
-.points-board td{font-size:clamp(16px,2vw,21px)}
-.points-board :is(th,td):first-child{width:clamp(64px,10vw,115px);text-align:center}
-.points-board :is(th,td):last-child{width:36%;text-align:right}
-.points-board td:last-child{color:var(--green)}
-.points-board td[colspan]{width:auto;text-align:center;color:var(--muted)}
-.points-board b{display:inline-grid;place-items:center;min-width:34px;height:34px;border-radius:50%}
-.points-board .rank-1{background:#ffda80;color:#493400}
-.points-board .rank-2{background:#d4e1ec;color:#263845}
-.points-board .rank-3{background:#efb488;color:#502709}
