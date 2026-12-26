@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-test('Standalone leaderboard ranks combined net earnings and excludes samples and unconfirmed payouts', async({page})=>{
+test('Leaderboard stays empty with completed tournaments', async({page})=>{
  await page.goto('/');
  await page.evaluate(()=>{
    sessionStorage.setItem('gspr.admin','yes');
@@ -18,14 +18,9 @@ test('Standalone leaderboard ranks combined net earnings and excludes samples an
  await expect(page.locator('.earnings-board')).toHaveCount(0);
  await page.click('[data-view=earnings]');
  await expect(page.locator('h1')).toHaveText('All-Time Leaderboard');
- const rows=page.locator('.earnings-board tbody tr');
- await expect(rows).toHaveCount(3);
- await expect(rows.first().locator('td')).toHaveText(['1',/ada/i,'2','2','$210.00','$280.00','+$70.00']);
- await expect(rows.last()).toContainText('−$85.00');
- await expect(page.locator('.earnings-board')).toContainText('1 past tournament awaits');
- expect(await page.locator('.earnings-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
- await expect(rows.first().locator('td')).toHaveCount(7);
- for(const cell of await rows.first().locator('td').all())await expect(cell).toBeVisible();
+ await expect(page.locator('main table, .earnings-board')).toHaveCount(0);
+ await expect(page.locator('.content')).not.toContainText(/Ada|Bob|Carl|Net earnings|\$/i);
+ await expect(page.locator('.content button:visible')).toHaveCount(0);
  await page.click('[data-view=overview]');
  await expect(page.locator('.earnings-board')).toHaveCount(0);
  await expect(page.locator('.event-room')).toBeVisible();
