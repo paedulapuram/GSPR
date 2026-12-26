@@ -178,3 +178,35 @@ test('roster tracks settled players independently of purchases and payouts',asyn
  delete after.payment;
  expect(after).toEqual(original);
 });
+
+test('each player can record partial settlements and overpayments separately from buys',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>{
+   sessionStorage.setItem('gspr.admin','yes');
+   const t={id:'partial',name:'Partial',completedAt:Date.now(),level:0,levels:structure(25,6,10),buy:100,fee:0,stack:20000,
+    podium:['A','B'],deal:{mode:'amount',amounts:[21250,23750],food:[{id:'A',paid:0,sharing:true,share:2334},{id:'B',paid:4668,sharing:true}]},
+    players:['A','B'].map(id=>({id,name:id,chips:20000,entries:[{kind:'buyin',buy:id==='A'?350:100,fee:0,chips:20000,paid:id==='A'}]}))};
+   localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+ });
+ await page.reload();
+ await page.click('[data-open-live]');
+ await expect(page.locator('[data-transfer]')).toHaveCount(2);
+ const row=page.locator('.playerspanel tbody tr').first();
+ await expect(row).toContainText('$373.34');
+ await expect(row).toContainText('$212.50');
+ await expect(row).toContainText('Receive $189.16');
+ await page.getByLabel('Edit settled amounts for A').click();
+ await page.fill('#modal [name=received]','210');
+ await expect(page.locator('#transfer-preview')).toContainText('Player pays $20.84');
+ await page.click('#modal .primary');
+ await page.reload();
+ await page.click('[data-open-live]');
+ await expect(row.locator('.balance-cell')).toContainText('Pay $20.84');
+ await page.getByLabel('Edit settled amounts for A').click();
+ await page.fill('#modal [name=sent]','20.84');
+ await page.click('#modal .primary');
+ await expect(row.locator('.balance-cell')).toContainText('No payment due');
+ const result=await page.evaluate(()=>settlementData(current(),current().podium));
+ expect(result.rows[0]).toMatchObject({due:0,paid:35000,prize:21250,received:21000,sent:2084});
+ expect(result.rows[1].received).toBe(0);
+});

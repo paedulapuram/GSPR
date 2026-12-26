@@ -395,3 +395,7 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 #entry-review div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.25em}
 #entry-review strong{color:var(--green)}
 #entry-review strong:last-of-type{border-top:1px solid var(--line);padding-top:.52em}
+.playerspanel table:has(.balance-cell) tr>:first-child{position:sticky;left:0;z-index:1;background:#131e1c;max-width:min(220px,34vw);white-space:normal;overflow-wrap:anywhere}
+.playerspanel table:has(.balance-cell) :is(td,th){padding:12px 10px;font-size:16px}
+.playerspanel [data-transfer]{padding:6px 10px;margin-top:6px;font-size:14px}
+@media(max-width:650px){.playerspanel table:has(.balance-cell) tr>:first-child{position:static}}
