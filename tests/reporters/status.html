@@ -11,12 +11,12 @@ nav{display:grid;grid-template-columns:repeat(4,1fr)}.card{text-align:left;borde
 section{background:white;border:1px solid #dce7e4;border-radius:18px;margin-top:24px;overflow:hidden}.tools{padding:22px}h2{font-size:20px;margin:0}small,footer{color:#5a706f}summary{display:grid;grid-template-columns:70px 1fr 15% 12% 100px;align-items:center;gap:10px;padding:18px 22px;border-top:1px solid #e6eceb}summary:hover,details[open]{background:#f6faf9}summary strong:before{content:'›  ';color:#147967}details[open] strong:before{content:'⌄  '}.badge{background:var(--bg);border-radius:20px;font-weight:700;text-align:center;padding:5px;font-size:13px}article{padding:0 24px 20px 102px}footer{margin-top:18px;font-size:13px}#notice{padding:12px;overflow-wrap:anywhere}
 @media(max-width:700px){nav{grid-template-columns:1fr 1fr}.hero{padding:22px}.ring{width:108px;height:108px}.ring div{width:94px;height:94px}.ring b{font-size:24px}summary{grid-template-columns:1fr 1fr 1fr;padding:14px}summary strong{grid-column:2/4}article{padding:12px}.actions{gap:6px}main{padding:18px 12px}}
 @media print{.actions,#notice,footer{display:none}body{background:white}.hero{print-color-adjust:exact}details{break-inside:avoid}}
-</style>
+article{overflow-wrap:anywhere}article li{margin-bottom:4px}.tools,.tools .actions{flex-wrap:wrap}</style>
 <main><header><div class="logo"><i>♠</i> GSPR</div><div class="actions"><button id="copy">Copy summary</button><button id="print">Print / PDF</button><button class="primary" id="download">Save HTML ↓</button></div></header>
 <div id="notice" role="status" hidden></div>
 <div class="hero"><div><small>PLAYWRIGHT &nbsp; / &nbsp; TEST STATUS</small><h1>@@label@@</h1><p>@@passed@@ of @@total@@ passed &nbsp; · &nbsp; @@elapsed@@ &nbsp; · &nbsp; Local @@channel@@</p><p>@@stamp@@</p></div><div class="ring"><div><b>@@rate@@%</b>PASS RATE</div></div></div>
 <nav aria-label="Filter by result">@@cards@@</nav>
-<section><div class="tools"><div><h2>Test cases</h2><small id="count">@@total@@ results</small></div><div class="actions"><input type="search" id="search" aria-label="Search cases" placeholder="Search cases or ID"><select id="device" aria-label="Device"><option value="">All devices</option><option>Desktop</option><option>Mobile</option></select><button id="reset">Reset</button></div></div>
+<section><div class="tools"><div><h2>@@caseCount@@ test cases</h2><small id="count">@@total@@ results</small></div><div class="actions"><input type="search" id="search" aria-label="Search cases" placeholder="Search cases or ID"><select id="area" aria-label="Module"><option value="">All modules</option>@@areas@@</select><select id="device" aria-label="Device"><option value="">All devices</option><option>Desktop</option><option>Mobile</option></select><button id="reset">Reset</button></div></div>
 @@tests@@</section><footer>Choose a status to filter. Select a test for details. Share the HTML file as an attachment to keep the interactive controls.</footer>
 </main>
 <script>
@@ -26,14 +26,14 @@ function filter(){
  let visible=0;
  for(const card of cards) card.setAttribute('aria-pressed',String(card.dataset.filter===state));
  for(const row of rows){
- row.hidden=!!((state&&row.dataset.state!==state)||(get('device').value&&get('device').value!==row.dataset.device)||!row.textContent.toLowerCase().includes(get('search').value.trim().toLowerCase()));
+ row.hidden=!!((get('area').value&&get('area').value!==row.dataset.area)||(state&&row.dataset.state!==state)||(get('device').value&&get('device').value!==row.dataset.device)||!row.textContent.toLowerCase().includes(get('search').value.trim().toLowerCase()));
  if(!row.hidden)visible++;
  }
  get('count').textContent=visible+' of '+rows.length+' shown';
 }
 cards.forEach(card=>card.onclick=()=>{state=state===card.dataset.filter?'':card.dataset.filter;filter()});
-get('search').oninput=get('device').onchange=filter;
-get('reset').onclick=()=>{state='';get('device').value=get('search').value='';filter()};
+get('search').oninput=get('area').onchange=get('device').onchange=filter;
+get('reset').onclick=()=>{state='';get('area').value=get('device').value=get('search').value='';filter()};
 get('print').onclick=()=>window.print();
 get('copy').onclick=async()=>{
  const message='@@summary@@';const notice=get('notice');
