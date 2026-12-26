@@ -12,7 +12,7 @@ module.exports = class StatusReporter {
 
   onEnd(result) {
     const ids=new Map();
-    const modules={'break-clock':'Break clock',login:'Login',night:'Live controls',overview:'Overview',seating:'Seating',settlement:'Settlement',tournament:'Tournament flow','tv-clock':'TV display'};
+    const modules={'version_1_P1.1':'version_1_P1.1','break-clock':'Break clock',login:'Login',night:'Live controls',overview:'Overview',seating:'Seating',settlement:'Settlement',tournament:'Tournament flow','tv-clock':'TV display'};
     const rows = this.suite.allTests().map((test, index) => {
       const device = test.titlePath().slice(0,-1).some(x => /\bmobile\b/i.test(x)) ? 'Mobile' : 'Desktop';
       const last = test.results.at(-1);
@@ -50,12 +50,18 @@ module.exports = class StatusReporter {
       <span class="badge ${r.state}">${r.state}</span></summary><article>${escape(r.steps)}<br><code>${escape(r.source)}</code>
       <ol>${r.checks.map(step=>'<li>'+escape(step)+'</li>').join('')}</ol>
       <small>${r.device==='Mobile'?'Mobile emulation · 390 × 844':'Desktop · 1440 × 900'} · ${escape(this.channel)}</small></article></details>`).join('');
-    const html=fs.readFileSync(path.join(__dirname,'status.html'),'utf8').replace(/@@(\w+)@@/g,(_,key)=>({
+    let html=fs.readFileSync(path.join(__dirname,'status.html'),'utf8').replace(/@@(\w+)@@/g,(_,key)=>({
       areas,caseCount:ids.size,stamp,elapsed,rate,label:escape(label),summary:escape(summary),cards,tests,total,
       tone:ok?'Passed':'Flaky',passed:counts[0],channel:escape(this.channel)
     })[key]);
     const dir=path.resolve(__dirname,'../../reports');
     fs.mkdirSync(dir,{recursive:true});
-    fs.writeFileSync(path.join(dir,'GSPR-status.html'),html);
+    const single=rows.length&&rows.every(r=>r.area==='version_1_P1.1');
+    const filename=single?'version_1_P1.1.html':'GSPR-status.html';
+    if(single)html=html.replace('GSPR · Test status','GSPR · version_1_P1.1')
+      .replace('PLAYWRIGHT &nbsp; / &nbsp; TEST STATUS','GSPR &nbsp; / &nbsp; version_1_P1.1')
+      .replace('<nav aria-label=', '<p><b>Enhancement Testing</b> &nbsp; · &nbsp; Players &amp; buy-ins → Settlement &nbsp; · &nbsp; 9 players</p><nav aria-label=')
+      .replaceAll('GSPR-status.html',filename);
+    fs.writeFileSync(path.join(dir,filename),html);
   }
 };

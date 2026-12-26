@@ -40,6 +40,12 @@ test('25 minute TV clock, purchases, announcements and selected ICM',async({page
   const speech=await page.evaluate(()=>spoken);
   expect(speech).toHaveLength(3);
   expect(speech[0]).toContain('25 minutes');
+  expect(speech[0]).toContain('Welcome to Poker Gate!');
+  expect(speech[0]).toContain('A warm welcome to A, B, C, D, and E!');
+  expect(speech[0]).toContain('The buy-in is $100 for 20,000 chips.');
+  expect(speech[0]).toContain('Rebuys are allowed through level 6.');
+  expect(speech[0]).toContain('One add-on per player, $50 for 15,000 chips.');
+  expect(speech[0]).toMatch(/Good luck, everyone! Shuffle up and deal!$/);
   expect(speech[1]).toContain('Level 2. Small blind 200. Big blind 400');
   expect(speech[2]).toContain('E has been eliminated');
   expect(await page.evaluate(()=>[5,6,7].map(level=>!!rebuyClosed({...current(),level})))).toEqual([false,true,true]);

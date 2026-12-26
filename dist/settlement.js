@@ -123,12 +123,12 @@ function openSettlement(t,foodOnly=false,purchase=null,prizesOnly=false,nominee=
   const dialog=document.createElement('dialog');
   dialog.className='settlement';
   document.body.append(dialog);
-  dialog.onclose=()=>{dialog.remove();if(!tv&&['overview','event','players'].includes(view))render()};
+  dialog.onclose=()=>{dialog.remove();if(!tv&&['overview','event','players','event-settlement'].includes(view))render()};
   const cash=n=>'$'+(n/100).toLocaleString('en-US',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2});
   const signedCash=n=>n<0?'−'+cash(-n):cash(n);
   const query=sel=>dialog.querySelector(sel);
   let data=settlementData(t,t.podium);
-  const title=`<div class="row between"><div><small>GSPR · ${foodOnly?"PLAYERS &amp; BUY-INS":"COMPLETED "+esc(t.finishReason||"")}</small><h2>${esc(t.name)} · ${foodOnly?"Food bill":prizesOnly?"Prize Money":"Settlement"}</h2></div><button type="button" data-close>Close</button></div>`;
+  const title=`<div class="row between"><div><small>GSPR · ${foodOnly?"SETTLEMENT":"COMPLETED "+esc(t.finishReason||"")}</small><h2>${esc(t.name)} · ${foodOnly?"Food bill":prizesOnly?"Prize Money":"Settlement"}</h2></div><button type="button" data-close>Close</button></div>`;
   const closeButton=()=>query('[data-close]').onclick=()=>dialog.close();
   function choose(){
     const active=data.active;

@@ -28,11 +28,12 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   await page.locator('[data-action=finish]').click();
   await page.locator('#modal .primary').click();
   await button('Settlement').click();
+  await button('Open settlement').click();
   const dialog=page.locator('dialog.settlement');
   await dialog.locator('[data-close]').click();
   await page.getByLabel('Settlement status for Alex').selectOption('settled');
   await expect(page.getByLabel('Settlement status for Alex')).toHaveValue('settled');
-  await button('Settlement').click();
+  await button('Open settlement').click();
   const places=dialog.locator('select[name=place]');
   for(let i=0;i<3;i++)await places.nth(i).selectOption({index:i+1});
   await button('Preview settlement').click();
@@ -52,6 +53,7 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   await dialog.getByRole('button',{name:'Close'}).click();
   await button('Open tournament').click();
   await button('Settlement').click();
+  await button('Open settlement').click();
   await expect(dialog.locator('tbody tr')).toHaveCount(4);
 });
 
@@ -140,8 +142,9 @@ test('food on the roster preserves prizes and entries',async({page})=>{
  });
  await page.reload();
  await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
  const before=await page.evaluate(()=>current());
- expect((await page.locator('.purchase-roster th').allTextContents()).slice(0,11)).toEqual(['Player','Buy-in','Rebuys','One add-on','Total buy-ins','Food share','Total purchase','Total purchase paid','Chip stack','Prize money','Net profit / loss']);
+ await expect(page.locator('.settlement-screen th')).toHaveText(['Player','Total buy-ins','Food share','Total purchase','Total purchase paid','Prize money','Net profit / loss','Amount settled']);
  await page.selectOption('[name=rosterBuyer]',{label:'Buyer'});
  await page.fill('#roster-food [name=amount]','210.11');
  await page.click('#roster-food button');
@@ -156,10 +159,12 @@ test('food on the roster preserves prizes and entries',async({page})=>{
  const buyerRow=page.locator('.purchase-roster tbody tr').filter({hasText:'Buyer'});
  await expect(buyerRow.locator('.purchase-net')).toHaveText('−$123.35');
  await expect(buyerRow.locator('.purchase-paid strong')).toHaveText('$0.00');
+ await page.click('[data-view=event]');
  await page.getByLabel('Edit stack for Buyer').click();
  await page.fill('#modal [name=chips]','55000');
  await page.click('#modal .primary');
  await expect(buyerRow).toContainText('55,000');
+ await page.click('[data-view=event-settlement]');
  await recordPurchase(page,'Buyer','100');
  await expect(buyerRow).toContainText('Receive $186.76');
  await expect(buyerRow.locator('.purchase-net')).toHaveText('−$23.35');
@@ -172,6 +177,7 @@ test('food on the roster preserves prizes and entries',async({page})=>{
  await recordPurchase(page,'Guest 0','123.35');
  await page.reload();
  await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
  await expect(page.locator('.purchase-roster tbody tr').filter({hasText:'Guest 0'}).locator('.purchase-paid')).toContainText('Paid');
  await page.reload();
  await page.click('[data-settle]');
@@ -189,6 +195,7 @@ test('roster tracks settled players independently of purchases and payouts',asyn
  });
  await page.reload();
  await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
  const original=await page.evaluate(()=>current());
  await expect(page.locator('.balance-cell')).toHaveText([/Receive \$100.00/,/Receive \$120.00/,/Pay \$20.00/,/Pay \$100.00/]);
  await page.getByLabel('Settlement status for A').selectOption('settled');
@@ -196,6 +203,7 @@ test('roster tracks settled players independently of purchases and payouts',asyn
  await page.reload();
  await expect(page.getByRole('article')).toContainText('Partially settled');
  await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
  await expect(page.getByLabel('Settlement status for A')).toHaveValue('settled');
  for(const name of ['B','C','D'])await page.getByLabel('Settlement status for '+name).selectOption('settled');
  await expect(page.getByText(/Outstanding to pay/)).toContainText('Settled · 4 / 4');
@@ -217,8 +225,9 @@ test('each player can record partial settlements and overpayments separately fro
  });
  await page.reload();
  await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
  await expect(page.locator('[data-transfer]')).toHaveCount(2);
- const row=page.locator('.playerspanel tbody tr').first();
+ const row=page.locator('.settlement-screen tbody tr').first();
  await expect(row).toContainText('$373.34');
  await expect(row).toContainText('$212.50');
  await expect(row.locator('.purchase-paid strong')).toHaveText('$350.00');
@@ -248,6 +257,7 @@ test('each player can record partial settlements and overpayments separately fro
  await page.click('#modal .primary');
  await page.reload();
  await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
  await expect(row.locator('.balance-cell')).toContainText('Pay $20.84');
   await page.click('[data-action=generate-settlements]');
   await expect(page.locator('#balance-report')).toContainText('Pay · 1  -$20.84');
@@ -285,6 +295,7 @@ test('roster prize editor updates net, status and outstanding balance without ch
   });
   await page.reload();
   await page.click('[data-open-live]');
+ await page.click('[data-view=event-settlement]');
   const before=await page.evaluate(()=>current());
   const first=page.locator('.purchase-roster tbody tr').first();
   await expect(first.locator('.total-purchase')).toHaveText('$120.00');
@@ -301,7 +312,9 @@ test('roster prize editor updates net, status and outstanding balance without ch
     }
     await page.getByRole('button',{name:'Save prize money'}).click();
     await expect(page.locator('.settlement')).toHaveCount(0);
+    await page.click('[data-view=event]');
     await expect(first.locator('[data-roster-status]')).toHaveValue('itm');
+    await page.click('[data-view=event-settlement]');
     expect(await page.evaluate(()=>current().deal.mode)).toBe(method==='custom'?'percent':method);
   }
   await expect(first).toContainText('$250.00');

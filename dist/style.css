@@ -312,7 +312,7 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .seat-stats>div{padding:15px;background:#102822;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 .seat-stats strong{color:var(--green);font-size:1.2rem}
 .seat-stats p{margin:6px 0}
-.playerspanel select.seat-choice{display:block;width:120px;min-height:36px;margin-top:8px;padding:5px;font-size:16px}
+:is(.playerspanel,.settlement-screen) select.seat-choice{display:block;width:120px;min-height:36px;margin-top:8px;padding:5px;font-size:16px}
 
 .playerspanel select[data-roster-status]{width:155px}.playerspanel [data-remove-registration]{color:#ffb5a8}
 
@@ -395,10 +395,10 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 #entry-review div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.25em}
 #entry-review strong{color:var(--green)}
 #entry-review strong:last-of-type{border-top:1px solid var(--line);padding-top:.52em}
-.playerspanel table:has(.balance-cell) tr>:first-child{position:sticky;left:0;z-index:1;background:#131e1c;max-width:min(220px,34vw);white-space:normal;overflow-wrap:anywhere}
-.playerspanel table:has(.balance-cell) :is(td,th){padding:12px 10px;font-size:16px}
-.playerspanel [data-transfer]{padding:6px 10px;margin-top:6px;font-size:14px}
-@media(max-width:650px){.playerspanel table:has(.balance-cell) tr>:first-child{position:static}}
+.settlement-screen table tr>:first-child{position:sticky;left:0;z-index:1;background:#131e1c;max-width:min(220px,34vw);white-space:normal;overflow-wrap:anywhere}
+.settlement-screen table :is(td,th){padding:12px 10px;font-size:16px}
+.settlement-screen [data-transfer]{padding:6px 10px;margin-top:6px;font-size:14px}
+.settlement-screen{overflow:hidden}.settlement-screen table tr>:first-child{min-width:96px}
 .meal-bar{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:16px 22px;background:#142622;border-bottom:1px solid var(--line)}
 .meal-bar label{margin:0;display:grid;gap:6px;font-size:15px}
 .meal-bar input,.meal-bar select{width:100%;min-width:0;font-size:16px}
@@ -408,3 +408,10 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .purchase-roster .edit-count{margin-top:6px;padding:6px 10px;font-size:14px}
 .purchase-roster td small{white-space:nowrap}
 @media(max-width:650px){.meal-bar label{width:100%}.meal-bar{padding:14px}}
+
+.tournament-tabs{margin:0 0 18px;gap:6px;border-bottom:1px solid var(--line)}
+.tournament-tabs button{padding:13px 16px;background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--muted)}
+.tournament-tabs button[aria-pressed=true]{color:var(--green);border-bottom-color:currentColor}
+.settlement-screen .panelhead p{margin:6px 0;color:var(--muted);font-size:16px}
+.settlement-screen .purchase-roster,.playerspanel .purchase-roster{width:100%}
+@media(max-width:600px){.tournament-tabs button{font-size:15px;padding:12px 8px}}
