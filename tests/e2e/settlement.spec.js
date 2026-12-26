@@ -223,6 +223,12 @@ test('each player can record partial settlements and overpayments separately fro
  await page.reload();
  await page.click('[data-open-live]');
  await expect(row.locator('.balance-cell')).toContainText('Pay $20.84');
+  await page.click('[data-action=generate-settlements]');
+  await expect(page.locator('#balance-report')).toContainText('Pay · 1  -$20.84');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('Download PNG').click()]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+  expect(await download.failure()).toBeNull();
+  await page.getByLabel('Close report').click();
  await page.getByLabel('Edit settled amounts for A').click();
  await page.fill('#modal [name=sent]','20.84');
  await page.click('#modal .primary');
@@ -266,6 +272,9 @@ test('roster prize editor updates net, status and outstanding balance without ch
   await expect(first).toContainText('$250.00');
   await expect(first).toContainText('+$130.00');
   await expect(first.locator('.balance-cell')).toContainText('Receive $170.00');
+  await page.click('[data-action=generate-settlements]');
+  await expect(page.locator('#balance-report')).toContainText('Receive · 2  +$200.00');
+  await page.getByLabel('Close report').click();
   const after=await page.evaluate(()=>current());
   expect(after.players).toEqual(before.players);
   expect(after.deal.food).toEqual(before.foodBill);
