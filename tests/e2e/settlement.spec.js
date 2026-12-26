@@ -225,6 +225,10 @@ test('each player can record partial settlements and overpayments separately fro
  await expect(row.locator('.balance-cell')).toContainText('Pay $20.84');
   await page.click('[data-action=generate-settlements]');
   await expect(page.locator('#balance-report')).toContainText('Pay · 1  -$20.84');
+  const report=page.locator('#balance-report');
+  await expect(report).toContainText('A paid $350.00 and received $210.00');
+  await expect(report).toContainText('Verified difference   +$140.00');
+  await expect(report).toContainText('Still to pay $20.84');
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('Download PNG').click()]);
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   expect(await download.failure()).toBeNull();
@@ -236,6 +240,10 @@ test('each player can record partial settlements and overpayments separately fro
  const result=await page.evaluate(()=>settlementData(current(),current().podium));
  expect(result.rows[0]).toMatchObject({due:0,paid:35000,prize:21250,received:21000,sent:2084});
  expect(result.rows[1].received).toBe(0);
+ await page.click('[data-action=generate-settlements]');
+ await expect(report).toContainText('Verified difference   +$160.84');
+ await expect(report).toContainText('A paid $370.84 and received $210.00');
+ await expect(report).not.toContainText('Still to pay $20.84');
 });
 
 test('roster prize editor updates net, status and outstanding balance without changing purchases',async({page})=>{

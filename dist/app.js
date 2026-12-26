@@ -1026,7 +1026,27 @@ function balanceImage(name,rows,valid){
  const groups=[['Receive',1,'#006956'],['Pay',-1,'#ab361e'],['Settled',0,'#436172']];
  const canvas=document.createElement('canvas'),c=canvas.getContext('2d'),ink='#102f39';
  canvas.width=1350;
- canvas.height=1000+rows.length*108;
+ const notes=[];
+ let expected=-sum(rows,'fees');
+ for(const r of rows){
+   const paid=r.paid+r.foodCollected+r.sent;
+   expected+=paid-r.received;
+   if(paid||r.received){
+     notes.push(r.name+' paid '+money(paid)+' and received '+money(r.received)+'.');
+     notes.push('Net collected '+signed(paid-r.received)+'   /   '+(r.amount?'Still to '+(r.amount>0?'receive ':'pay ')+money(r.amount):'Settled'));
+   }
+   if(!r.amount&&r.due){
+     expected-=r.due;
+     notes.push(r.name+' marked settled for '+signed(r.due)+' (manual).');
+   }
+ }
+ const diff=sum(rows,'amount');
+ const checked=valid&&expected===diff&&sum(rows,'foodPaid')===sum(rows,'foodShare')&&
+   rows.every(r=>r.due===r.prize-r.cost-r.foodShare+r.foodPaid+r.paid+r.foodCollected+r.sent-r.received);
+ if(sum(rows,'fees'))notes.push('Fees deducted   '+money(sum(rows,'fees')));
+ const check=!valid?'Provisional · Confirm prizes before paying.':!checked?'Mismatch · Review payments before settling.':
+   diff?'Verified difference   '+signed(diff):'Verified · Payments and receipts balance.';
+ canvas.height=1100+rows.length*108+notes.length*62;
  let y=0;
  const lines=[];
  function rect(color,x,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
@@ -1056,12 +1076,16 @@ function balanceImage(name,rows,valid){
    });
  }
  text('Food and recorded payments are included.',60,94,48);
- const diff=sum(rows,'amount');
- text(diff>0?money(diff)+' is needed from prior collections.':diff<0?money(diff)+' remains after outstanding payouts.':'Outstanding payments and receipts balance.',60,162,43,'#006956');
+ text(check,60,166,45,checked?'#006956':'#ab361e');
+ lines.push(check,...notes);
+ for(const note of notes){
+   y+=62;
+   text(note,60,174,42,ink,false,1230,false);
+ }
  const out=document.createElement('canvas');
  out.width=1350;out.height=y+220;
  out.getContext('2d').drawImage(canvas,0,0);
- return {src:out.toDataURL(),lines};
+ return {src:out.toDataURL(),lines,check};
 }
 function settlementReport(t){
  const result=settlementData(t,t.podium),dialog=$('#modal');
@@ -1071,6 +1095,7 @@ function settlementReport(t){
  dialog.innerHTML=`<article id="balance-report"><div class="row between" style="padding:10px">
  <a class="primary" download="GSPR-${esc(t.name.replace(/[^a-z0-9]+/gi,'-'))}.png">Download PNG</a>
  <button aria-label="Close report">✕</button></div>
+ <p role="status" style="padding:10px">${esc(report.check)}</p>
  <img style="width:100%;display:block" alt="Player balances for ${esc(t.name)}">
  <details style="padding:10px"><summary>Text version</summary>${report.lines.map(line=>'<div>'+esc(line)+'</div>').join('')}</details></article>`;
  dialog.querySelector('img').src=dialog.querySelector('a').href=report.src;
