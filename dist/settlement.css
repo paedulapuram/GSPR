@@ -49,3 +49,13 @@ dialog.settlement:has(form){max-width:620px}
 @media(min-width:621px){.settlement .deal-options{grid-template-columns:1fr 1fr}}
 @media(max-width:620px){.settlement .food-line{grid-template-columns:minmax(0,1fr) 76px 80px;gap:4px;font-size:13px}.settlement .food-line label{font-size:14px}}
 @media print{.settlement :is(td,th){font-size:7pt;padding:3px;white-space:normal;overflow-wrap:anywhere}.settlement table{min-width:0;width:100%}.settle-grid>div{break-inside:avoid}}
+.settlement .buyer-picker{display:grid;grid-template-columns:minmax(0,1fr) 155px;gap:12px;margin-top:16px;align-items:end}
+.settlement .buyer-picker label,.settlement .buyer-picker select{min-width:0;width:100%}
+.settlement .food-line{grid-template-columns:minmax(0,1fr) 94px 105px 106px}
+.settlement .food-line input::placeholder{color:#acc6bc;opacity:1}
+@media(max-width:620px){
+ .settlement .buyer-picker{grid-template-columns:1fr}
+ .settlement .food-line{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .settlement .food-line>:first-child{grid-column:1/-1}
+ .settlement .food-line input[type=number]{padding:6px 3px}
+}

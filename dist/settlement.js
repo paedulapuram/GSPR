@@ -73,14 +73,20 @@ function settlementData(t, places = [], deal=t.deal) {
     const entry=food?.find(x=>x.id===r.id);
     r.foodPaid=entry?.paid??0;
     r.sharing=!!entry?.sharing;
+    r.manualShare=r.sharing?entry?.share??null:null;
+    if(r.manualShare!==null&&(!Number.isSafeInteger(r.manualShare)||r.manualShare<0))error='Check the food shares.';
     if(!Number.isSafeInteger(r.foodPaid)||r.foodPaid<0)error='Enter valid food purchases.';
     bill+=r.foodPaid;
     if(r.sharing)participants++;
   }
   if(food&&(!Number.isSafeInteger(bill)||bill<=0||!participants))error='Enter food purchases and select at least one person to share the bill.';
-  let extra=participants?bill%participants:0;
+  const automatic=rows.filter(r=>r.sharing&&r.manualShare===null).length;
+  const remainder=bill-rows.reduce((n,r)=>n+(r.manualShare??0),0);
+  if(remainder<0||(!automatic&&remainder>0&&participants))error='Food shares must match the bill. Clear a share to split the remaining balance automatically.';
+  const available=Math.max(0,remainder);
+  let index=0;
   for(const r of rows){
-    r.foodShare=r.sharing?Math.floor(bill/participants)+(extra-- > 0?1:0):0;
+    r.foodShare=!r.sharing?0:r.manualShare??(Math.floor(available/automatic)+(index++<available%automatic?1:0));
     r.adjustment=r.foodPaid-r.foodShare;
   }
   const valid=unique&&shares.length===places.length&&!error;
@@ -135,10 +141,14 @@ function openSettlement(t){
     <section id="food-panel">
     <label class="equal-option"><input type="checkbox" name="food" ${t.deal?.food?'checked':''}> Include food bill</label>
     <div id="food-fields">
-      <p>Enter what each buyer spent. Check everyone sharing the food, including buyers who ate. Extra cents go to the first checked players in roster order.</p>
-      <div class="food-line"><b>Share · Player</b><b>Spent ($)</b><b>Adjustment</b></div>
+      <div class="buyer-picker"><label>Who purchased the food?<select name="buyer"><option value="">Select a player</option>${data.rows.map((r,i)=>`<option value="${i}">${esc(r.name)}</option>`).join('')}</select></label>
+      <label>Amount paid ($)<input name="buyerAmount" type="number" min="0" step="0.01" placeholder="0.00" disabled></label></div>
+      <p>Enter each buyer’s total once. Selecting another buyer keeps earlier payments. Check everyone sharing the bill, including buyers who ate.</p>
+      <p>Leave shares blank to split the balance evenly, or enter individual amounts. Extra cents go to the first automatic shares in roster order.</p>
+      <div class="food-line"><b>Share · Player</b><b>Paid ($)</b><b>Food share ($)</b><b>Adjustment</b></div>
       ${data.rows.map(r=>`<div class="food-line"><label><input type="checkbox" name="sharing" value="${esc(r.id)}" ${(t.deal?.food?r.sharing:r.entered)?'checked':''}>${esc(r.name)}</label>
       <input aria-label="Food paid by ${esc(r.name)}" type="number" min="0" step="0.01" name="foodPaid" placeholder="0.00" value="${r.foodPaid?(r.foodPaid/100).toFixed(2):''}">
+      <input aria-label="Food share for ${esc(r.name)}" name="foodShare" type="number" min="0" step="0.01" value="${r.manualShare===null?'':(r.manualShare/100).toFixed(2)}">
       <b data-adjust></b></div>`).join('')}
       <p id="food-summary"></p>
     </div></section>
@@ -169,14 +179,20 @@ function openSettlement(t){
       query('#food-fields').hidden=!food;
       const payments=query('#food-fields').querySelectorAll('[name=foodPaid]');
       payments.forEach(input=>input.disabled=!food);
+      const shareFields=form.querySelectorAll('[name=foodShare]');
+      const buyer=f.buyer.value;
+      f.buyerAmount.disabled=!food||buyer==='';
+      if(buyer!==''&&document.activeElement!==f.buyerAmount)f.buyerAmount.value=payments[buyer].value;
+      const sharing=new Set(entries.getAll('sharing'));
+      shareFields.forEach((el,i)=>el.disabled=!food||!sharing.has(data.rows[i].id));
       if(food){
-        const sharing=new Set(entries.getAll('sharing'));
-        deal.food=data.rows.map((r,i)=>({id:r.id,sharing:sharing.has(r.id),paid:toCents(payments[i].value)}));
+        deal.food=data.rows.map((r,i)=>({id:r.id,sharing:sharing.has(r.id),paid:toCents(payments[i].value),
+          share:sharing.has(r.id)&&shareFields[i].value!==''?toCents(shareFields[i].value):null}));
       }
       draft=settlementData(t,places,deal);
       if(food){
-        const shares=draft.rows.filter(r=>r.sharing).map(r=>r.foodShare);
-        query('#food-summary').textContent='Bill '+cash(draft.bill)+' · '+draft.participants+' sharing'+(shares.length?' · '+[...new Set(shares)].map(cash).join(' or ')+' each':'');
+        shareFields.forEach((el,i)=>el.placeholder=(draft.rows[i].foodShare/100).toFixed(2));
+        query('#food-summary').textContent='Bill '+cash(draft.bill)+' · '+draft.participants+' sharing'+' · Shares '+cash(draft.sum('foodShare'))+' · Unassigned '+signedCash(draft.bill-draft.sum('foodShare'));
         form.querySelectorAll('[data-adjust]').forEach((el,i)=>{
           const n=draft.rows[i].adjustment;
           el.textContent=(n>0?'+':'')+signedCash(n);
@@ -212,7 +228,16 @@ function openSettlement(t){
     });
     f.count.onchange=f.equal.onchange=rebuild;
     f.ladder.oninput=refresh;
-    query('#food-panel').oninput=refresh;
+    f.buyer.onchange=()=>{
+      f.buyerAmount.value=f.buyer.value===''?'':form.querySelectorAll('[name=foodPaid]')[f.buyer.value].value;
+      refresh();
+    };
+    query('#food-panel').oninput=e=>{
+      if(e.target===f.buyerAmount&&f.buyer.value!==''){
+        form.querySelectorAll('[name=foodPaid]')[f.buyer.value].value=f.buyerAmount.value;
+      }
+      refresh();
+    };
     query('#winners').oninput=()=>{
       const entries=new FormData(form);
       if(method!=='icm')Object.assign(method==='standard'?fixedIds:customIds,entries.getAll('place'));
