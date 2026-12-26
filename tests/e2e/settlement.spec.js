@@ -117,3 +117,30 @@ test('food buyers share once, exact payouts preview before saving and survive re
   await page.click('.settlement [data-close]');
   expect(await page.evaluate(()=>current().deal.food.length)).toBe(4);
 });
+
+test('food on the roster preserves prizes and entries',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>{
+   sessionStorage.setItem('gspr.admin','yes');
+   const t={id:'meal',name:'Meal',completedAt:Date.now(),level:0,levels:structure(25,6,10),buy:100,fee:0,stack:20000,
+     podium:['0','1','2'],deal:{mode:'standard',ladder:[50,30,20]},
+     players:Array.from({length:9},(_,i)=>({id:String(i),name:i===7?'Buyer':'Guest '+i,chips:20000,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]}))};
+   localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+ });
+ await page.reload();
+ await page.click('[data-open-live]');
+ const before=await page.evaluate(()=>current());
+ await page.click('[data-action=food-bill]');
+ await page.selectOption('[name=buyer]',{label:'Buyer'});
+ await page.fill('[name=buyerAmount]','210.11');
+ await page.getByLabel('Food share for Buyer').fill('23.35');
+ await page.getByRole('button',{name:'Save food bill'}).click();
+ await expect(page.locator('.food-cell').filter({hasText:'210.11'})).toContainText('186.76');
+ const after=await page.evaluate(()=>current());
+ expect(after.deal.food).toHaveLength(9);
+ delete after.deal.food;
+ expect(after).toEqual(before);
+ await page.reload();
+ await page.click('[data-settle]');
+ await expect(page.locator('.settlement')).toContainText('Food bill · $210.11 shared by 9');
+});
