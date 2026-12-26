@@ -399,3 +399,12 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .playerspanel table:has(.balance-cell) :is(td,th){padding:12px 10px;font-size:16px}
 .playerspanel [data-transfer]{padding:6px 10px;margin-top:6px;font-size:14px}
 @media(max-width:650px){.playerspanel table:has(.balance-cell) tr>:first-child{position:static}}
+.meal-bar{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:16px 22px;background:#142622;border-bottom:1px solid var(--line)}
+.meal-bar label{margin:0;display:grid;gap:6px;font-size:15px}
+.meal-bar input,.meal-bar select{width:100%;min-width:0;font-size:16px}
+.meal-bar small{flex:1 1 270px;align-self:center;color:#c4d6ce;line-height:1.55}
+.purchase-roster{font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+.purchase-roster th{white-space:nowrap}
+.purchase-roster .edit-count{margin-top:6px;padding:6px 10px;font-size:14px}
+.purchase-roster td small{white-space:nowrap}
+@media(max-width:650px){.meal-bar label{width:100%}.meal-bar{padding:14px}}

@@ -109,7 +109,7 @@ function settlementData(t, places = [], deal=t.deal) {
   return {foodError,bill,participants,mode,active,ladder,error,rows,eligible,valid,shares,prizes,receive,collect,sum,pool,unallocated:pool-sum('prize')};
 }
 
-function openSettlement(t,foodOnly=false){
+function openSettlement(t,foodOnly=false,purchase=null){
   if(!signed||!t)return;
   sync(t);
   if(!foodOnly&&tournamentStatus(t)!=='past')return toast('Tournament is not finished yet.');
@@ -281,6 +281,14 @@ function openSettlement(t,foodOnly=false){
       for(const el of form.children)if(!el.matches('#food-panel,[role=alert],[type=submit]'))el.hidden=true;
       const submit=query('[type=submit]');
       submit.textContent='Save food bill';
+      if(purchase){
+        const i=data.rows.findIndex(r=>r.id===purchase.id);
+        if(i>=0){
+          f.buyer.value=String(i);
+          form.querySelectorAll('[name=foodPaid]')[i].value=purchase.amount;
+          form.querySelectorAll('[name=sharing]')[i].checked=true;
+        }
+      }
       const original=JSON.stringify(t.deal?.food??t.foodBill);
       form.onsubmit=e=>{
         e.preventDefault();
