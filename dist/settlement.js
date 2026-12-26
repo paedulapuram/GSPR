@@ -112,7 +112,7 @@ function openSettlement(t,foodOnly=false){
   const dialog=document.createElement('dialog');
   dialog.className='settlement';
   document.body.append(dialog);
-  dialog.onclose=()=>{dialog.remove();if(view==='overview'&&!tv)render()};
+  dialog.onclose=()=>{dialog.remove();if(!tv&&['overview','event','players'].includes(view))render()};
   const cash=n=>'$'+(n/100).toLocaleString('en-US',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2});
   const signedCash=n=>n<0?'−'+cash(-n):cash(n);
   const query=sel=>dialog.querySelector(sel);
