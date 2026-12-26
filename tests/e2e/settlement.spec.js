@@ -231,3 +231,45 @@ test('each player can record partial settlements and overpayments separately fro
  expect(result.rows[0]).toMatchObject({due:0,paid:35000,prize:21250,received:21000,sent:2084});
  expect(result.rows[1].received).toBe(0);
 });
+
+test('roster prize editor updates net, status and outstanding balance without changing purchases',async({page})=>{
+  test.setTimeout(40000);
+  await page.goto('/');
+  await page.evaluate(()=>{
+    sessionStorage.setItem('gspr.admin','yes');
+    const t={id:'awards',name:'Awards',completedAt:Date.now(),level:0,levels:structure(25,6,10),buy:100,fee:0,stack:20000,
+      foodBill:[{id:'A',sharing:true,paid:4000},{id:'B',sharing:true,paid:0}],
+      players:['A','B','C','D'].map(id=>({id,name:id,chips:20000,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]}))};
+    localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+  });
+  await page.reload();
+  await page.click('[data-open-live]');
+  const before=await page.evaluate(()=>current());
+  const first=page.locator('.purchase-roster tbody tr').first();
+  await expect(first.locator('.total-purchase')).toHaveText('$120.00');
+  await expect(first.locator('.total-purchase select')).toHaveCount(0);
+  await expect(page.getByRole('columnheader',{name:'Remaining · Pay / Receive'})).toHaveCount(0);
+  for(const method of ['standard','icm','custom','amount']){
+    await page.getByRole('button',{name:'Prize Money',exact:true}).click();
+    await page.check('[name=payout][value='+method+']');
+    if(method==='custom'||method==='amount'){
+      await page.selectOption('[name=count]','2');
+      const field=page.locator(method==='amount'?'[name=dollars]':'[name=share]');
+      await field.first().fill(method==='amount'?'250':'60');
+      await field.last().fill(method==='amount'?'150':'40');
+    }
+    await page.getByRole('button',{name:'Save prize money'}).click();
+    await expect(page.locator('.settlement')).toHaveCount(0);
+    await expect(first.locator('[data-roster-status]')).toHaveValue('itm');
+    expect(await page.evaluate(()=>current().deal.mode)).toBe(method==='custom'?'percent':method);
+  }
+  await expect(first).toContainText('$250.00');
+  await expect(first).toContainText('+$130.00');
+  await expect(first.locator('.balance-cell')).toContainText('Receive $170.00');
+  const after=await page.evaluate(()=>current());
+  expect(after.players).toEqual(before.players);
+  expect(after.deal.food).toEqual(before.foodBill);
+  await page.reload();
+  await page.click('[data-open-live]');
+  await expect(first.locator('[data-roster-status]')).toHaveValue('itm');
+});

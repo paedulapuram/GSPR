@@ -112,7 +112,7 @@ function settlementData(t, places = [], deal=t.deal) {
   return {foodError,bill,participants,mode,active,ladder,error,rows,eligible,valid,shares,prizes,receive,collect,sum,pool,unallocated:pool-sum('prize')};
 }
 
-function openSettlement(t,foodOnly=false,purchase=null){
+function openSettlement(t,foodOnly=false,purchase=null,prizesOnly=false,nominee=null){
   if(!signed||!t)return;
   sync(t);
   if(!foodOnly&&tournamentStatus(t)!=='past')return toast('Tournament is not finished yet.');
@@ -125,16 +125,19 @@ function openSettlement(t,foodOnly=false,purchase=null){
   const signedCash=n=>n<0?'−'+cash(-n):cash(n);
   const query=sel=>dialog.querySelector(sel);
   let data=settlementData(t,t.podium);
-  const title=`<div class="row between"><div><small>GSPR · ${foodOnly?"PLAYERS &amp; BUY-INS":"COMPLETED "+esc(t.finishReason||"")}</small><h2>${esc(t.name)} · ${foodOnly?"Food bill":"Settlement"}</h2></div><button type="button" data-close>Close</button></div>`;
+  const title=`<div class="row between"><div><small>GSPR · ${foodOnly?"PLAYERS &amp; BUY-INS":"COMPLETED "+esc(t.finishReason||"")}</small><h2>${esc(t.name)} · ${foodOnly?"Food bill":prizesOnly?"Prize Money":"Settlement"}</h2></div><button type="button" data-close>Close</button></div>`;
   const closeButton=()=>query('[data-close]').onclick=()=>dialog.close();
   function choose(){
     const active=data.active;
     const standard=data.eligible.length>=3?[50,30,20]:data.eligible.length===2?[60,40]:[100];
     const starting=active.slice().sort((a,b)=>b.end-a.end).map(r=>r.id);
-    const chosen=t.podium?.slice()||starting;
+    const flagged=t.players.filter(p=>p.inMoney&&p.entries.length).map(p=>p.id);
+    const chosen=t.podium?.slice()||[...new Set([...flagged,...starting])];
+    if(nominee&&!chosen.includes(nominee))chosen.unshift(nominee);
+    else if(nominee&&!t.podium)chosen.unshift(...chosen.splice(chosen.indexOf(nominee),1));
     const fixed=t.deal?.mode==='standard'||!t.deal;
     let method=fixed?'standard':t.deal.mode==='amount'?'amount':t.deal.mode==='icm'?'icm':'custom';
-    const fixedIds=fixed?chosen.slice():starting.slice();
+    const fixedIds=fixed||nominee?chosen.slice():starting.slice();
     const customIds=chosen.slice();
     const values=t.deal?.mode==='percent'?data.ladder.slice():standard.slice();
     const dollars=(t.deal?.amounts||[]).map(n=>(n/100).toFixed(2));
@@ -165,6 +168,7 @@ function openSettlement(t,foodOnly=false,purchase=null){
     <button class="primary" type="submit">Preview settlement</button></form>`;
     closeButton();
     const form=query('form'),f=form.elements;
+    if(prizesOnly)query('#food-panel').hidden=true;
     f.count.value=String(Math.max(1,t.podium?.length||chosen.length||standard.length));
     let draft;
     function refresh(){
@@ -198,6 +202,7 @@ function openSettlement(t,foodOnly=false,purchase=null){
         deal.food=data.rows.map((r,i)=>({id:r.id,sharing:sharing.has(r.id),paid:toCents(payments[i].value),
           share:sharing.has(r.id)&&shareFields[i].value!==''?toCents(shareFields[i].value):null}));
       }
+      if(prizesOnly&&food)deal.food=t.deal?.food??t.foodBill;
       if(foodOnly){
         const review=settlementData(t,[],{mode:'equal',food:deal.food});
         const issue=food&&review.foodError;
@@ -234,7 +239,7 @@ function openSettlement(t,foodOnly=false,purchase=null){
       draft.error=[...new Set(problems)].join(' ');
       draft.valid=draft.valid&&!draft.error;
       query('[role=alert]').textContent=draft.error;
-      query('[type=submit]').textContent='Preview settlement';
+      query('[type=submit]').textContent=prizesOnly?'Save prize money':'Preview settlement';
       query('#projection').innerHTML=draft.valid?'<h3>Preview · '+cash(draft.pool)+'</h3>'+places.map((id,i)=>{
         const r=data.eligible.find(x=>x.id===id);
         return '<div class="row between"><span>'+esc(r.name)+(mode==='icm'?' · '+fmt(r.end)+' chips':'')+'</span><strong>'+cash(draft.prizes[i])+'</strong></div>';
@@ -312,6 +317,13 @@ function openSettlement(t,foodOnly=false,purchase=null){
         query('[role=alert]').textContent='Tournament changed. Reopen Settlement.';return;
       }
       refresh();
+      if(prizesOnly){
+        if(!draft.valid){query('[role=alert]').scrollIntoView({block:'center'});return}
+        t.podium=draft.places;
+        t.deal=draft.deal;
+        delete t.foodBill;
+        save();dialog.close();toast('Prize money saved. Player balances updated.');return;
+      }
       const previous=[...dialog.childNodes];
       const scroll=dialog.scrollTop;
       const snapshot=JSON.stringify(t);
@@ -396,7 +408,7 @@ function openSettlement(t,foodOnly=false,purchase=null){
   if(foodOnly)choose();
   else if(!data.eligible.length){
     dialog.innerHTML=title+'<p>No purchases recorded. There is no prize pool to settle.</p>';closeButton();
-  }else if(data.valid)sheet();
+  }else if(data.valid&&!prizesOnly)sheet();
   else choose();
   dialog.showModal();
 }
