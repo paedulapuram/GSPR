@@ -112,7 +112,21 @@ function registrationCard(t){
 function settlementKey(result){
   return JSON.stringify(result.rows.map(r=>[r.id,r.due,r.prize,r.paid]));
 }
+function receiptKey(r){
+  return JSON.stringify([r.id,r.due,r.prize,r.paid,r.cost,r.foodPaid,r.foodShare]);
+}
+function rowSettled(t,result,r){
+  if(!result.valid)return false;
+  if(!r.due)return true;
+  if(t.payment?.receipts)return t.payment.receipts.includes(receiptKey(r));
+  return t.payment?.state==='Settled'&&t.payment.key===settlementKey(result);
+}
 function paymentState(t,result){
+  if(t.payment?.receipts){
+    const balances=result.rows.filter(r=>r.due);
+    const done=balances.filter(r=>rowSettled(t,result,r)).length;
+    return done===balances.length?'Settled':done?'Partially settled':'Pending';
+  }
   return t.payment?.key===settlementKey(result)&&['Partially settled','Settled'].includes(t.payment.state)?t.payment.state:'Pending';
 }
 function eventResults(t,result,s){
@@ -279,7 +293,7 @@ function quickEvent(id,command){
     modal('Payment status · '+esc(t.name),`<p>Record the payments made outside GSPR. This label does not transfer money or change balances.</p>
       <label>Payment status<select name="state">${['Pending','Partially settled','Settled'].map(v=>`<option ${v===status?'selected':''}>${v}</option>`).join('')}</select></label>`,d=>{
         if(!db.tournaments.includes(t))return false;
-        t.payment={state:d.get('state'),key:settlementKey(result)};
+        if(d.get('state')!==status)t.payment={state:d.get('state'),key:settlementKey(result)};
       },'Save status');
     return;
   }
@@ -1005,14 +1019,28 @@ function rosterStack(t,p,s){
   return `${fmt(p.chips)}<br><small>Rank ${rank}${blind?' · '+(p.chips/blind).toFixed(1)+' BB':''}</small>`;
 }
 function players(t,full){
- const s=stats(t),food=(t.foodBill||t.deal?.food)?settlementData(t,t.podium):null;
- const dollars=n=>'$'+(Math.abs(n)/100).toFixed(2);
+ const s=stats(t),finished=!!t.completedAt||!!t.levels?.length&&tournamentStatus(t)==='past';
+ const balances=typeof settlementData==='function'&&(finished||t.foodBill||t.deal?.food)?settlementData(t,t.podium):null;
+ const food=balances?.bill?balances:null;
+ const confirmed=finished&&balances?.valid;
+ const settled=new Set(confirmed?balances.rows.filter(r=>rowSettled(t,balances,r)).map(r=>r.id):[]);
+ function balanceCell(p){
+   if(!finished||!balances)return '';
+   const r=balances.rows.find(x=>x.id===p.id);
+   const label=r.due>0?'Receive':r.due<0?'Pay':'Even';
+   const amount=dollars(r.due);
+   const status=confirmed?(r.due?`<label class="choice"><input type="checkbox" aria-label="Settled for ${esc(p.name)}" data-receipt="${esc(p.id)}" ${settled.has(p.id)?'checked':''}> Settled</label>`:'No payment due'):'Before prizes';
+   return `<td class="balance-cell"><strong style="color:${r.due<0?'#ffcc8c':'var(--green)'}">${label} ${amount}</strong><br><small>${status}</small></td>`;
+ }
+ const paymentSummary=finished&&balances?(confirmed?`<p>Settled · ${settled.size} / ${t.players.length} · Outstanding to collect ${dollars(balances.rows.reduce((n,r)=>n+(settled.has(r.id)?0:Math.max(0,-r.due)),0))} · Outstanding to pay ${dollars(balances.rows.reduce((n,r)=>n+(settled.has(r.id)?0:Math.max(0,r.due)),0))}</p>`:'<p>Provisional balances include payments and food. Confirm prizes in Settlement to mark players settled.</p>'):'';
+
+ function dollars(n){return '$'+(Math.abs(n)/100).toFixed(2)}
  function foodCell(p){
    if(!food)return '';
    const r=food.rows.find(x=>x.id===p.id);
    return `<td class="food-cell">Paid ${dollars(r.foodPaid)}<br>Share ${dollars(r.foodShare)}<br><strong style="color:${r.adjustment<0?'#ffcc8c':'var(--green)'}">Net ${r.adjustment<0?'−':r.adjustment?'+':''}${dollars(r.adjustment)}</strong></td>`;
  }
- return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2><p class="muted" style="font-size:14px;margin-top:8px">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons · Collected ${money(t.players.flatMap(p=>p.entries).filter(e=>e.paid).reduce((sum,e)=>sum+e.buy+e.fee,0))}</p>${food?`<p>Food bill ${dollars(food.bill)} · ${food.participants} sharing</p>`:''}</div><div class="row player-tools"><button data-action="food-bill" ${t.players.length?'':'disabled'}>${food?'Edit food bill':'Add food bill'}</button>${t.tableCount||t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>${t.players.length?`<div class="tablewrap"><table><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th>${food?'<th>Food adjustment</th>':''}<th>Chip stack</th><th>Status</th><th>Manage</th></tr></thead><tbody>${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td><td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td>${foodCell(p)}<td>${rosterStack(t,p,s)}</td><td>${rosterStatus(p)}${p.entries.some(e=>!e.paid)?'<br><small style="color:#e8bc7f">Payment pending</small>':''}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
+ return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2><p class="muted" style="font-size:14px;margin-top:8px">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons · Collected ${money(t.players.flatMap(p=>p.entries).filter(e=>e.paid).reduce((sum,e)=>sum+e.buy+e.fee,0))}</p>${paymentSummary}${food?`<p>Food bill ${dollars(food.bill)} · ${food.participants} sharing</p>`:''}</div><div class="row player-tools"><button data-action="food-bill" ${t.players.length?'':'disabled'}>${food?'Edit food bill':'Add food bill'}</button>${t.tableCount||t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>${t.players.length?`<div class="tablewrap"><table><thead><tr><th>Player</th>${finished&&balances?'<th>Pay / Receive</th>':''}<th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th>${food?'<th>Food adjustment</th>':''}<th>Chip stack</th><th>Status</th><th>Manage</th></tr></thead><tbody>${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td>${balanceCell(p)}<td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td>${foodCell(p)}<td>${rosterStack(t,p,s)}</td><td>${rosterStatus(p)}${confirmed?(settled.has(p.id)?'<br><small>Settled</small>':'<br><small>Settlement pending</small>'):p.entries.some(e=>!e.paid)?'<br><small style="color:#e8bc7f">Payment pending</small>':''}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
 function blindToggle(){
   const selected=view==='tournament-structure';
   return `<button data-action="current-structure" aria-pressed="${selected}" class="${selected?'primary':''}">${selected?'<span aria-hidden="true">✓ </span>':''}Current blind levels</button>`;
@@ -1031,6 +1059,20 @@ function quickPurchase(id,kind,paid=false){
   p.counted=Date.now();t.counted=Date.now();save();render();
 }
 function bind(){
+  document.querySelectorAll('[data-receipt]').forEach(box=>{
+    const t=current();
+    const before=settlementData(t,t.podium);
+    box.onchange=()=>{
+      const result=settlementData(t,t.podium);
+      if(!signed||current()!==t||!result.valid||tournamentStatus(t)!=='past'||settlementKey(result)!==settlementKey(before)){
+        render();return toast('Balances changed. Review the settlement again.');
+      }
+      const receipts=result.rows.filter(r=>r.due&&(r.id===box.dataset.receipt?box.checked:rowSettled(t,result,r))).map(receiptKey);
+      t.payment={receipts,key:settlementKey(result)};
+      t.payment.state=paymentState(t,result);
+      save();render();
+    };
+  });
   bindEventFilters();
   document.querySelectorAll('[data-lock-seat]').forEach(b=>b.onclick=()=>{
     const t=current(),p=t?.players.find(q=>q.id===b.dataset.lockSeat);

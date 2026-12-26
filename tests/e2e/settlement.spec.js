@@ -144,3 +144,31 @@ test('food on the roster preserves prizes and entries',async({page})=>{
  await page.click('[data-settle]');
  await expect(page.locator('.settlement')).toContainText('Food bill · $210.11 shared by 9');
 });
+
+test('roster tracks settled players independently of purchases and payouts',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>{
+   sessionStorage.setItem('gspr.admin','yes');
+   const t={id:'row',name:'Roster',completedAt:Date.now(),level:0,levels:structure(25,6,10),buy:100,fee:0,stack:20000,
+    podium:['0','1','2'],deal:{mode:'standard',ladder:[50,30,20]},
+    players:['A','B','C','D'].map((name,i)=>({id:String(i),name,chips:20000,entries:[{kind:'buyin',buy:100,fee:0,chips:20000,paid:i===1}]}))};
+   localStorage.setItem('gspr.room.v1',JSON.stringify({selected:t.id,tournaments:[t]}));
+ });
+ await page.reload();
+ await page.click('[data-open-live]');
+ const original=await page.evaluate(()=>current());
+ await expect(page.locator('.balance-cell')).toHaveText([/Receive \$100.00/,/Receive \$120.00/,/Pay \$20.00/,/Pay \$100.00/]);
+ await page.getByLabel('Settled for A').check();
+ await expect(page.getByText(/Outstanding to pay/)).toContainText('Outstanding to pay $120.00');
+ await page.reload();
+ await expect(page.getByRole('article')).toContainText('Partially settled');
+ await page.click('[data-open-live]');
+ await expect(page.getByLabel('Settled for A')).toBeChecked();
+ for(const name of ['B','C','D'])await page.getByLabel('Settled for '+name).check();
+ await expect(page.getByText(/Outstanding to pay/)).toContainText('Settled · 4 / 4');
+ await page.getByLabel('Settled for D').uncheck();
+ const after=await page.evaluate(()=>current());
+ expect(after.payment.state).toBe('Partially settled');
+ delete after.payment;
+ expect(after).toEqual(original);
+});
