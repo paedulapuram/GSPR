@@ -231,24 +231,25 @@ function tournamentPoints(events){
   const totals=new Map();
   let count=0;
   for(const t of events){
-    if(t.sample||!t.podium?.length||tournamentStatus(t)!=='past')continue;
-    const result=settlementData(t,t.podium);
-    if(!result.valid||result.unallocated)continue;
+    if(t.sample||tournamentStatus(t)!=='past')continue;
+    const result=settlementData(t,t.podium||[]);
+    if(!result.rows.some(r=>r.entered))continue;
     count++;
-    const counted=new Set();
-    // Positional payouts use saved places. Unordered deals share ranks by
-    // prize share before cent rounding, so equal chops stay tied.
-    const thirdShare=[...result.shares].sort((a,b)=>b-a)[2]??0;
+    const scored=t.podium?.length&&result.valid&&!result.unallocated;
+    const played=new Set(),awarded=new Set();
     for(const r of result.rows){
       if(!r.entered)continue;
       const name=r.name.trim().replace(/\s+/g,' '),key=name.toLowerCase();
-      const player=totals.get(key)||{name,topThree:0,points:0};
-      if(r.prize>0){
-        player.points+=r.prize*2; // Two points per prize cent.
-        const qualifies=result.mode==='percent'?r.place<=3:result.shares[r.place-1]>=thirdShare;
-        if(qualifies&&!counted.has(key)){
-          player.topThree++;
-          counted.add(key);
+      const player=totals.get(key)||{name,played:0,inPoints:0,points:0};
+      if(!played.has(key)){
+        player.played++;
+        played.add(key);
+      }
+      if(scored&&r.prize>0){
+        player.points+=r.prize*2;
+        if(!awarded.has(key)){
+          player.inPoints++;
+          awarded.add(key);
         }
       }
       totals.set(key,player);
@@ -316,6 +317,7 @@ function boardIcon(kind){
  const paths={
   rank:'M3 20v-9h6v9 M9 20V4h6v16 M15 20v-6h6v6 M2 20h20',
   player:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
+  games:'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4',
   trophy:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 6 5 6 M17 5h4q0 6-5 6 M12 14v6 M8 21h8',
   points:'M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z'
  };
@@ -323,13 +325,13 @@ function boardIcon(kind){
 }
 function allTimeBoard(){
   const {count,rows}=tournamentPoints(db.tournaments);
-  if(!count)return '<section class="panel empty">Rankings appear after you save tournament prizes.</section>';
+  if(!count)return '<section class="panel empty">Rankings appear after a tournament finishes.</section>';
   return `<section class="points-panel panel">
     <div class="panelhead row between"><strong>${count} tournament${count===1?'':'s'} · ${rows.length} players</strong>
       <div class="row"><button id="toggle-earnings" aria-expanded="false">Show earnings</button>
       <button class="primary" id="points-download">Download PNG</button></div></div>
-    <table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('trophy')}Top 3</th><th>${boardIcon('points')}Total points</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.topThree}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
+    <table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
     </section>`;
 }
 function pointsPNG({count,rows}){
@@ -344,14 +346,14 @@ function pointsPNG({count,rows}){
   label('GSPR    /    ALL-TIME LEADERBOARD',58,86,54,mint);
   label(count+' tournaments   ·   '+rows.length+' players',58,184,64,'white');
   c.fillStyle='#006956';c.fillRect(40,276,1270,84);
-  label('Rank',125,332,36,'white','center');label('Player',235,332,36,'white');
-  label('Top 3',825,332,36,'white','center');label('Total points',1270,332,36,'white','right');
+  label('Rank',125,332,36,'white','center');label('Player',195,332,36,'white');
+  label('Tournaments played',620,332,30,'white','center');label('In the points',895,332,30,'white','center');label('Total points',1270,332,36,'white','right');
   rows.forEach((r,i)=>{
     const y=360+i*96;
     c.fillStyle=i%2?'#fff':'#eaf2f2';c.fillRect(40,y,1270,96);
     if(r.rank<=3){c.fillStyle=['','#ffda80','#ccd9e3','#edb68a'][r.rank];c.beginPath();c.arc(125,y+48,34,0,Math.PI*2);c.fill()}
-    label(r.rank,125,y+63,42,ink,'center');label(r.name,235,y+64,46,ink,'left',430);
-    label(r.topThree,825,y+64,44,ink,'center');label(fmt(r.points),1270,y+64,47,'#006956','right',300);
+    label(r.rank,125,y+63,42,ink,'center');label(r.name,195,y+64,44,ink,'left',260);
+    label(r.played,620,y+64,44,ink,'center');label(r.inPoints,895,y+64,44,ink,'center');label(fmt(r.points),1270,y+64,47,'#006956','right',255);
   });
   return cv.toDataURL('image/png');
 }

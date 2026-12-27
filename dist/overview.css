@@ -162,10 +162,10 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 .points-panel table{width:100%;min-width:0;table-layout:fixed;font-variant-numeric:tabular-nums}
 .points-panel :is(th,td){padding:13px 8px;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:clamp(15px,1.6vw,20px);font-weight:650}
 .points-panel th{font-size:clamp(12px,1.2vw,15px);background:#20332f}
-.points-panel :is(th,td):first-child{width:16%}
-.points-panel :is(th,td):nth-child(2){text-align:left;width:32%}
-.points-panel :is(th,td):nth-child(3){width:22%}
-.points-panel :is(th,td):last-child{text-align:right;padding-right:5%}
+.points-panel :is(th,td):first-child{width:12%}
+.points-panel :is(th,td):nth-child(2){text-align:left;width:24%}
+.points-panel :is(th,td):nth-child(3){width:23%}
+.points-panel :is(th,td):last-child{text-align:right;padding-right:2%}
 .points-panel td:last-child{color:var(--green)}
 .points-panel b{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:50%}
 .points-panel .medal-1{background:#ffda80;color:#493400}
@@ -175,10 +175,10 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 .points-panel .panelhead{gap:12px;flex-wrap:wrap}
 .points-panel .panelhead .row{flex-wrap:wrap}
 .points-panel .revealed :is(th,td):first-child{width:11%}
-.points-panel .revealed :is(th,td):nth-child(2){width:25%}
-.points-panel .revealed :is(th,td):nth-child(3){width:18%}
-.points-panel .revealed :is(th,td):nth-child(4){width:21%;text-align:right}
-.points-panel .revealed :is(th,td):last-child{width:25%;padding-right:2%}
+.points-panel .revealed :is(th,td):nth-child(2){width:19%}
+.points-panel .revealed :is(th,td):nth-child(3){width:20%}
+.points-panel .revealed :is(th,td):nth-child(4){width:14%}
+.points-panel .revealed :is(th,td):last-child{width:19%;padding-right:2%}
 @media(max-width:650px){
  .points-panel .revealed :is(th,td){padding:12px 2px;font-size:clamp(11px,3.25vw,15px)}
  .points-panel .revealed th{font-size:10px;text-transform:none}
@@ -188,3 +188,4 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 .points-panel .board-icon{display:inline-block;width:1.2em;height:1.2em;vertical-align:middle;margin-right:.4em;color:#9fe6c4}
 .points-panel .icon-trophy,.points-panel .icon-points{color:#ffda80}
 @media(max-width:700px){.points-panel th .board-icon{display:block;margin:0 auto 4px}.points-panel th:nth-child(2) .board-icon{margin-left:0}.points-panel th:last-child .board-icon{margin-right:0}}
+@media(max-width:700px){.points-panel{overflow-x:auto}.points-panel table{min-width:345px}.points-panel table.revealed{min-width:420px}.points-panel th{font-size:11px;text-transform:none}.points-panel b{min-width:25px}}
