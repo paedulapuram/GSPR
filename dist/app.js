@@ -312,6 +312,16 @@ function toggleEarnings(button){
   };
   dialog.showModal();
 }
+function boardIcon(kind){
+ const paths={
+  crown:'M3 6l5 5 4-8 4 8 5-5-2 11H5z M6 21h12',
+  rank:'M3 20v-9h6v9 M9 20V4h6v16 M15 20v-6h6v6 M2 20h20',
+  player:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
+  trophy:'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3q0 6 5 6 M17 5h4q0 6-5 6 M12 14v6 M8 21h8',
+  points:'M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z'
+ };
+ return `<svg aria-hidden="true" class="board-icon icon-${kind}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[kind]}"/></svg>`;
+}
 function allTimeBoard(){
   const {count,rows}=tournamentPoints(db.tournaments);
   if(!count)return '<section class="panel empty">Rankings appear after you save tournament prizes.</section>';
@@ -321,12 +331,12 @@ function allTimeBoard(){
       <button class="primary" id="points-download">Download PNG</button></div></div>
     <section class="champions" aria-label="Points podium">
       ${rows.slice(0,3).map(r=>`<div class="champion place-${r.rank}">
-        <span class="poker-medal" aria-label="Rank ${r.rank}">${r.rank}</span>
+        ${r.rank===1?boardIcon('crown'):''}<span class="poker-medal"  aria-label="Rank ${r.rank}">${r.rank}</span>
         <strong>${esc(r.name)}</strong>
         <div class="plinth"><strong>${fmt(r.points)}</strong> points<small>Top 3 · ${r.topThree}</small></div>
       </div>`).join('')}
     </section>
-    <table aria-label="All-time tournament points"><thead><tr><th>Rank</th><th>Player</th><th>Top 3</th><th>Total points</th></tr></thead>
+    <table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('trophy')}Top 3</th><th>${boardIcon('points')}Total points</th></tr></thead>
     <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.topThree}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
     </section>`;
 }
