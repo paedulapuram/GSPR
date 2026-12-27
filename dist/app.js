@@ -250,12 +250,67 @@ function tournamentPoints(events){
   rows.forEach((r,i)=>r.rank=i&&rows[i-1].points===r.points?rows[i-1].rank:i+1);
   return {count,rows};
 }
+// Local display lock only. Neither the password nor unlock state is persisted.
+async function checkEarningsPassword(value){
+  const encoder=new TextEncoder();
+  const key=await crypto.subtle.importKey('raw',encoder.encode(value),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:encoder.encode('1c12b8dce5b08c2f2a60d67df1106994'),iterations:600000,hash:'SHA-256'},key,256);
+  return Array.from(new Uint8Array(bits),n=>n.toString(16).padStart(2,'0')).join('')==='fd3eb5bf82badbf7a914bb53d25856165a183bed2eff8d8ca3d9ea5a581bcb34';
+}
+function toggleEarnings(button){
+  const table=button.closest('.points-panel').querySelector('table');
+  if(table.classList.contains('revealed')){
+    table.querySelectorAll('.prize-total').forEach(cell=>cell.remove());
+    table.classList.remove('revealed');
+    button.textContent='Show earnings';
+    button.setAttribute('aria-expanded','false');
+    return;
+  }
+  const dialog=document.createElement('dialog');
+  dialog.innerHTML=`<form autocomplete="off"><h2>Show total earnings</h2>
+    <p>View cumulative tournament prizes until you hide them or leave this page. The PNG stays points-only.</p>
+    <label>Leaderboard password<input type="password" inputmode="numeric" required autofocus autocomplete="off"></label>
+    <p role="alert"></p><div class="actions"><button type="button">Cancel</button><button class="primary" type="submit">Show earnings</button></div></form>`;
+  document.body.append(dialog);
+  const field=dialog.querySelector('input'),submit=dialog.querySelector('[type=submit]');
+  dialog.onclose=()=>dialog.remove();
+  dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+  dialog.querySelector('form').onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    submit.disabled=true;
+    try{
+      const valid=await checkEarningsPassword(field.value);
+      if(!dialog.open||!button.isConnected)return;
+      if(!valid){
+        dialog.querySelector('[role=alert]').textContent='Incorrect password. Try again.';
+        field.value='';field.focus();return;
+      }
+      const scores=tournamentPoints(db.tournaments).rows;
+      const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+      Array.from(table.rows).forEach((row,i)=>{
+        const cell=document.createElement(i?'td':'th');
+        cell.className='prize-total';
+        cell.textContent=i?currency.format(scores[i-1].points/200):'Total earnings';
+        row.append(cell);
+      });
+      table.classList.add('revealed');
+      button.textContent='Hide earnings';
+      button.setAttribute('aria-expanded','true');
+      dialog.close();
+    }catch{
+      dialog.querySelector('[role=alert]').textContent='Unable to verify. Open GSPR over HTTPS or localhost.';
+    }finally{submit.disabled=false}
+  };
+  dialog.showModal();
+}
 function allTimeBoard(){
   const {count,rows}=tournamentPoints(db.tournaments);
   if(!count)return '<section class="panel empty">Rankings appear after you save tournament prizes.</section>';
   return `<section class="points-panel panel">
     <div class="panelhead row between"><strong>${count} tournament${count===1?'':'s'} · ${rows.length} players</strong>
-      <button class="primary" id="points-download">Download PNG</button></div>
+      <div class="row"><button id="toggle-earnings" aria-expanded="false">Show earnings</button>
+      <button class="primary" id="points-download">Download PNG</button></div></div>
     <table aria-label="All-time tournament points"><thead><tr><th>Rank</th><th>Player</th><th>In the money</th><th>Total points</th></tr></thead>
     <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.finishes}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
     </section>`;
@@ -1291,6 +1346,8 @@ function editTransfers(t,id){
   preview();
 }
 function bind(){
+  const reveal=$('#toggle-earnings');
+  if(reveal)reveal.onclick=()=>toggleEarnings(reveal);
   const downloadPoints=$('#points-download');
   if(downloadPoints)downloadPoints.onclick=()=>{
     const link=document.createElement('a');

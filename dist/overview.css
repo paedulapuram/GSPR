@@ -172,3 +172,15 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 .points-panel .medal-2{background:#ccd9e3;color:#263845}
 .points-panel .medal-3{background:#edb68a;color:#502709}
 @media(max-width:600px){.points-panel :is(th,td){padding:12px 3px}.points-panel .panelhead{padding:14px;gap:12px;flex-wrap:wrap}}
+.points-panel .panelhead{gap:12px;flex-wrap:wrap}
+.points-panel .panelhead .row{flex-wrap:wrap}
+.points-panel .revealed :is(th,td):first-child{width:11%}
+.points-panel .revealed :is(th,td):nth-child(2){width:25%}
+.points-panel .revealed :is(th,td):nth-child(3){width:18%}
+.points-panel .revealed :is(th,td):nth-child(4){width:21%;text-align:right}
+.points-panel .revealed :is(th,td):last-child{width:25%;padding-right:2%}
+@media(max-width:650px){
+ .points-panel .revealed :is(th,td){padding:12px 2px;font-size:clamp(11px,3.25vw,15px)}
+ .points-panel .revealed th{font-size:10px;text-transform:none}
+ .points-panel .revealed b{min-width:24px;height:24px}
+}

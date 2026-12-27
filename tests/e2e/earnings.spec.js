@@ -23,9 +23,32 @@ test('Rank gross tournament points independently of finish counts and export a P
  await expect(table.locator('tbody td')).toHaveText(['1','Bob','1','33,998','2','Carl','1','26,998','3','Ada','2','19,004']);
  await expect(page.locator('.content')).not.toContainText(/\$|buy-in|food/i);
  expect(await table.evaluate(el=>el.getBoundingClientRect().right<=innerWidth)).toBeTruthy();
+ const toggle=page.locator('#toggle-earnings');
+ const unlock=async value=>{
+   await toggle.click();
+   const dialog=page.getByRole('dialog');
+   await dialog.getByLabel('Leaderboard password').fill(value);
+   await dialog.getByRole('button',{name:'Show earnings'}).click();
+ };
+ await unlock('invalid');
+ await expect(page.getByRole('dialog')).toContainText('Incorrect password');
+ await page.getByRole('button',{name:'Cancel'}).click();
+ await expect(table.locator('.prize-total')).toHaveCount(0);
+ if(process.env.GSPR_BOARD_PIN){
+   await unlock(process.env.GSPR_BOARD_PIN);
+   await expect(table.locator('.prize-total')).toHaveText(['Total earnings','$169.99','$134.99','$95.02']);
+   await toggle.click();
+   await expect(table.locator('.prize-total')).toHaveCount(0);
+   await unlock(process.env.GSPR_BOARD_PIN);
+   await expect(toggle).toHaveText('Hide earnings');
+ }
  const [file]=await Promise.all([page.waitForEvent('download'),page.click('#points-download')]);
  expect(await file.failure()).toBeNull();
  expect(await page.evaluate(()=>{const t=current();return tournamentPoints([{...t,deal:{mode:'equal'}}]).rows.map(p=>p.rank)})).toEqual([1,1]);
+ await page.reload();
+ await page.click('[data-view=earnings]');
+ await expect(table.locator('.prize-total')).toHaveCount(0);
+ await expect(toggle).toHaveText('Show earnings');
  await page.click('[data-view=overview]');
  await expect(page.locator('.points-panel')).toHaveCount(0);
  await expect(page.locator('.event-room')).toBeVisible();
