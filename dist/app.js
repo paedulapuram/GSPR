@@ -233,15 +233,21 @@ function tournamentPoints(events){
     const result=settlementData(t,t.podium);
     if(!result.valid||result.unallocated)continue;
     count++;
-    const paid=new Set();
+    const counted=new Set();
+    // Positional payouts use saved places. Unordered deals share ranks by
+    // prize share before cent rounding, so equal chops stay tied.
+    const thirdShare=[...result.shares].sort((a,b)=>b-a)[2]??0;
     for(const r of result.rows){
       if(!r.entered)continue;
       const name=r.name.trim().replace(/\s+/g,' '),key=name.toLowerCase();
-      const player=totals.get(key)||{name,finishes:0,points:0};
+      const player=totals.get(key)||{name,topThree:0,points:0};
       if(r.prize>0){
         player.points+=r.prize*2; // Two points per prize cent.
-        if(!paid.has(key))player.finishes++;
-        paid.add(key);
+        const qualifies=result.mode==='percent'?r.place<=3:result.shares[r.place-1]>=thirdShare;
+        if(qualifies&&!counted.has(key)){
+          player.topThree++;
+          counted.add(key);
+        }
       }
       totals.set(key,player);
     }
@@ -311,8 +317,8 @@ function allTimeBoard(){
     <div class="panelhead row between"><strong>${count} tournament${count===1?'':'s'} · ${rows.length} players</strong>
       <div class="row"><button id="toggle-earnings" aria-expanded="false">Show earnings</button>
       <button class="primary" id="points-download">Download PNG</button></div></div>
-    <table aria-label="All-time tournament points"><thead><tr><th>Rank</th><th>Player</th><th>In the money</th><th>Total points</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.finishes}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
+    <table aria-label="All-time tournament points"><thead><tr><th>Rank</th><th>Player</th><th>Top 3</th><th>Total points</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.topThree}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
     </section>`;
 }
 function pointsPNG({count,rows}){
@@ -328,13 +334,13 @@ function pointsPNG({count,rows}){
   label(count+' tournaments   ·   '+rows.length+' players',58,184,64,'white');
   c.fillStyle='#006956';c.fillRect(40,276,1270,84);
   label('Rank',125,332,36,'white','center');label('Player',235,332,36,'white');
-  label('In the money',825,332,36,'white','center');label('Total points',1270,332,36,'white','right');
+  label('Top 3',825,332,36,'white','center');label('Total points',1270,332,36,'white','right');
   rows.forEach((r,i)=>{
     const y=360+i*96;
     c.fillStyle=i%2?'#fff':'#eaf2f2';c.fillRect(40,y,1270,96);
     if(r.rank<=3){c.fillStyle=['','#ffda80','#ccd9e3','#edb68a'][r.rank];c.beginPath();c.arc(125,y+48,34,0,Math.PI*2);c.fill()}
     label(r.rank,125,y+63,42,ink,'center');label(r.name,235,y+64,46,ink,'left',430);
-    label(r.finishes,825,y+64,44,ink,'center');label(fmt(r.points),1270,y+64,47,'#006956','right',300);
+    label(r.topThree,825,y+64,44,ink,'center');label(fmt(r.points),1270,y+64,47,'#006956','right',300);
   });
   return cv.toDataURL('image/png');
 }

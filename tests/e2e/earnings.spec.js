@@ -19,7 +19,7 @@ test('Rank gross tournament points independently of finish counts and export a P
  await page.click('[data-view=earnings]');
  await expect(page.locator('h1')).toHaveText('All-Time Leaderboard');
  const table=page.locator('.points-panel table');
- await expect(table.locator('th')).toHaveText(['Rank','Player','In the money','Total points']);
+ await expect(table.locator('th')).toHaveText(['Rank','Player','Top 3','Total points']);
  await expect(table.locator('tbody td')).toHaveText(['1','Bob','1','33,998','2','Carl','1','26,998','3','Ada','2','19,004']);
  await expect(page.locator('.content')).not.toContainText(/\$|buy-in|food/i);
  expect(await table.evaluate(el=>el.getBoundingClientRect().right<=innerWidth)).toBeTruthy();
@@ -52,4 +52,22 @@ test('Rank gross tournament points independently of finish counts and export a P
  await page.click('[data-view=overview]');
  await expect(page.locator('.points-panel')).toHaveCount(0);
  await expect(page.locator('.event-room')).toBeVisible();
+});
+
+test('Top 3 counts podium finishes once, preserves all prize points and shares tied ranks',async({page})=>{
+ await page.goto('/');
+ const results=await page.evaluate(()=>{
+   const podium=['A','B','C','D'];
+   const event={completedAt:1,levels:structure(25,5,5),podium,
+     players:podium.map(id=>({id,name:id,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]}))};
+   const scores=deal=>tournamentPoints([{...event,deal}]).rows.map(r=>[r.name,r.topThree,r.points]);
+   return [
+     scores({mode:'percent',ladder:[40,30,20,10]}),
+     scores({mode:'amount',amounts:[4000,16000,12000,8000]}),
+     scores({mode:'equal'})
+   ];
+ });
+ expect(results[0]).toEqual([['A',1,32000],['B',1,24000],['C',1,16000],['D',0,8000]]);
+ expect(results[1]).toEqual([['B',1,32000],['C',1,24000],['D',1,16000],['A',0,8000]]);
+ expect(results[2].map(r=>r[1])).toEqual([1,1,1,1]);
 });
