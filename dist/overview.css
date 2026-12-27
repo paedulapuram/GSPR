@@ -157,3 +157,18 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
  .list-mode .event-cover{min-height:0}
  .list-mode .event-cover h3{margin:8px 0}
 }
+
+.points-panel{overflow:hidden;max-width:980px}
+.points-panel table{width:100%;min-width:0;table-layout:fixed;font-variant-numeric:tabular-nums}
+.points-panel :is(th,td){padding:13px 8px;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:clamp(15px,1.6vw,20px);font-weight:650}
+.points-panel th{font-size:clamp(12px,1.2vw,15px);background:#20332f}
+.points-panel :is(th,td):first-child{width:16%}
+.points-panel :is(th,td):nth-child(2){text-align:left;width:32%}
+.points-panel :is(th,td):nth-child(3){width:22%}
+.points-panel :is(th,td):last-child{text-align:right;padding-right:5%}
+.points-panel td:last-child{color:var(--green)}
+.points-panel b{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:50%}
+.points-panel .medal-1{background:#ffda80;color:#493400}
+.points-panel .medal-2{background:#ccd9e3;color:#263845}
+.points-panel .medal-3{background:#edb68a;color:#502709}
+@media(max-width:600px){.points-panel :is(th,td){padding:12px 3px}.points-panel .panelhead{padding:14px;gap:12px;flex-wrap:wrap}}
