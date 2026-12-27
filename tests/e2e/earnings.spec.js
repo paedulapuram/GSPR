@@ -71,3 +71,22 @@ test('Top 3 counts podium finishes once, preserves all prize points and shares t
  expect(results[1]).toEqual([['B',1,32000],['C',1,24000],['D',1,16000],['A',0,8000]]);
  expect(results[2].map(r=>r[1])).toEqual([1,1,1,1]);
 });
+
+test('Podium leads into fourth place and respects reduced motion',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/');
+ await page.evaluate(()=>{
+   sessionStorage.setItem('gspr.admin','yes');
+   const podium=['A','B','C','D'];
+   const event={id:'test',name:'test',completedAt:1,levels:structure(25,5,5),level:0,podium,
+     deal:{mode:'amount',amounts:[18000,12000,7000,3000]},
+     players:podium.map(id=>({id,name:id,entries:[{kind:'buyin',buy:100,fee:0,chips:20000}]}))};
+   localStorage.setItem('gspr.room.v1',JSON.stringify({selected:'test',tournaments:[event]}));
+ });
+ await page.reload();
+ await page.click('[data-view=earnings]');
+ await expect(page.locator('.champion>strong')).toHaveText(['A','B','C']);
+ await expect(page.locator('.champion').first()).toHaveCSS('animation-name','none');
+ await expect(page.locator('.points-panel tbody tr:visible td')).toHaveText(['4','D','0','6,000']);
+ expect(await page.locator('.champions').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+});

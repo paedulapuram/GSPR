@@ -212,6 +212,12 @@ test('roster tracks settled players independently of purchases and payouts',asyn
  expect(after.payment.state).toBe('Partially settled');
  delete after.payment;
  expect(after).toEqual(original);
+ await page.click('[data-action=settle-all]');
+ await expect(page.locator('#modal')).toContainText('D · Paid $100.00');
+ await page.click('#modal .primary');
+ await expect(page.getByText('Completed · Settled')).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('article')).toContainText('Completed · Settled');
 });
 
 test('each player can record partial settlements and overpayments separately from buys',async({page})=>{
