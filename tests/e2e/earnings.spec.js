@@ -72,7 +72,7 @@ test('Top 3 counts podium finishes once, preserves all prize points and shares t
  expect(results[2].map(r=>r[1])).toEqual([1,1,1,1]);
 });
 
-test('Podium leads into fourth place and respects reduced motion',async({page})=>{
+test('Leaderboard shows all ranks in a single table',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/');
  await page.evaluate(()=>{
@@ -85,8 +85,7 @@ test('Podium leads into fourth place and respects reduced motion',async({page})=
  });
  await page.reload();
  await page.click('[data-view=earnings]');
- await expect(page.locator('.champion>strong')).toHaveText(['A','B','C']);
- await expect(page.locator('.champion').first()).toHaveCSS('animation-name','none');
- await expect(page.locator('.points-panel tbody tr:visible td')).toHaveText(['4','D','0','6,000']);
- expect(await page.locator('.champions').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+ await expect(page.locator('.champions')).toHaveCount(0);
+ await expect(page.locator('.points-panel tbody tr:visible td:first-child')).toHaveText(['1','2','3','4']);
+ await expect(page.locator('.points-panel tbody tr:visible td:nth-child(2)')).toHaveText(['A','B','C','D']);
 });
