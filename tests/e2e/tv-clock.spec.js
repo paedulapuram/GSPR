@@ -53,6 +53,9 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await page.click('[data-open-live]');
   await page.evaluate(()=>action('tv'));
   await page.evaluate(()=>document.fonts.ready);
+  await expect(page.locator('.air-board')).not.toContainText('Leaderboard');
+  await expect(page.locator('.air-scroll th')).toHaveText(['Seat','Player','Status']);
+  await expect(page.locator('.air-scroll tbody td:first-child')).toHaveText(['1','2','3','4','5','6','7','8','9']);
   for(const [width,height] of [[1280,720],[1920,1080],[1440,900]]){
     await page.setViewportSize({width,height});
     const issues=await page.locator('.air-scroll').evaluate(box=>[box,...box.querySelectorAll('td,th,td small,td span')].filter(c=>c.scrollWidth>c.clientWidth+1||c.scrollHeight>c.clientHeight+1).map(c=>[c.tagName,c.textContent.slice(0,20),c.scrollHeight,c.clientHeight,c.scrollWidth,c.clientWidth]));
@@ -78,7 +81,7 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await page.uncheck('#modal [name=players]');
   await page.click('#modal .primary');
   await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack']);
-  await expect(page.locator('.air-scroll th')).toHaveText(['Rank','Player','Status']);
+  await expect(page.locator('.air-scroll th')).toHaveText(['Seat','Player','Status']);
   await expect(page.locator('.air-scroll tbody tr').first()).toContainText('2 buy-ins');
   await settings.click();
   for(const key of ['high','low','players'])await page.check('#modal [name='+key+']');
@@ -86,4 +89,14 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await expect(page.locator('.clock-stack')).toHaveCount(3);
   await expect(page.locator('.air-scroll th')).toHaveCount(5);
   expect(await page.evaluate(()=>current().players)).toEqual(before);
+  await page.evaluate(()=>{
+    const t=current();
+    t.players[0].seatNo=9;
+    t.players[8].seatNo=1;
+    t.players[2].out=true;
+    render();
+  });
+  await expect(page.locator('.air-player span')).toHaveText(['AG','Kishore','Alex','Vipin','Prem','Rahul','Prashu','Chandu','Manish']);
+  await expect(page.locator('.air-scroll tbody td:first-child')).toHaveText(['1','2','4','5','6','7','8','9','—']);
+  await expect(page.locator('.air-scroll tbody tr').last()).toContainText('Eliminated');
 });
