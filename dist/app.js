@@ -762,16 +762,21 @@ function speakEvent(t,message){
   try{voice.speak(line)}catch{toast('Voice unavailable on this device.')}
 }
 function welcomeText(t){
+  const date=new Date(t.date+'T12:00:00');
+  const day=date.getDate();
+  const suffix=day>=11&&day<=13?'th':({1:'st',2:'nd',3:'rd'}[day%10]||'th');
+  const when=day?' on '+date.toLocaleString('en-US',{month:'long'})+' '+day+suffix:'';
   const venue=t.venue?.trim();
-  const names=t.players.map(p=>p.name.trim()).filter(Boolean);
-  const rollCall=new Intl.ListFormat('en-US',{type:'conjunction'}).format(names);
+  const first=t.levels.find(l=>!l.break);
+  // Announced house rules only. Entry eligibility stays independent.
+  const cutoff=t.rebuyThrough||5;
   return [
-    'Welcome, everyone, to the Study Poker Tournament'+(venue?' at '+venue:'')+'!',
-    names.length?'We have '+names.length+(names.length===1?' player':' players')+' today. '+rollCall+'.':'',
-    'Rebuys close at the end of Level 5.',
-    'Each player gets one optional add-on for fifty dollars, worth fifteen thousand chips.',
-    'No chip-ups or buy-ins after Level 5.',
-    'Good luck, everyone! Shuffle up and deal!'
+    'Welcome to the Georgia Poker Room tournament'+when+(venue?' at '+venue:'')+'!',
+    'Maximum five buy-ins through the end of Level '+cutoff+'.',
+    'One add-on at Level 6. '+(t.addon??50)+' dollars for '+fmt(t.addonStack??15000)+' chips.',
+    'Good luck, everyone!',
+    first?'Level 1. Small blind '+first.sb+', big blind '+first.bb+'.':'',
+    'Shuffle up and deal!'
   ].filter(Boolean).join(' ');
 }
 let bellContext;
@@ -858,7 +863,7 @@ function editClock(t){
     const voiceName=$('#modal [name=announcer]').value;
     if(!window.speechSynthesis||voiceName==='off')return toast('Voice unavailable or off.');
     window.speechSynthesis.cancel();
-    speakEvent({voiceName},welcomeText({...t,rebuyThrough:+$('#modal [name=rebuyThrough]').value||null}));
+    speakEvent({voiceName},welcomeText({...t,levels:t.levels.map((l,i)=>i===0&&!l.break?{...l,sb:+$('#modal [name=sb]').value||l.sb,bb:+$('#modal [name=bb]').value||l.bb}:l),rebuyThrough:+$('#modal [name=rebuyThrough]').value||null}));
   };
 }
 function finishEvent(t){
