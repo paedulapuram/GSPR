@@ -200,7 +200,7 @@ dialog{max-width:720px}dialog h2{font-size:1.75rem}
 /* Stack statistics belong with the clock. */
 .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 .clock-stacks{margin-top:24px;padding:20px 0 0;border-top:1px solid #52675c;text-align:center}
-.clock-stack-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.clock-stack-grid{display:grid;grid-template-columns:repeat(var(--stack-count,3),minmax(0,1fr));gap:18px}
 .clock-stack>span{display:block;font-size:1.125rem;color:var(--muted);font-weight:600}
 .clock-stack strong{display:block;font-family:'Space Grotesk',sans-serif;font-size:clamp(28px,2.3vw,42px);line-height:1.3;margin-top:8px;overflow-wrap:anywhere}
 .clock-stack small{display:block;font-size:1.25rem;color:var(--green);font-weight:500}
@@ -287,7 +287,7 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .tv .clockpanel .timer{font-size:min(16vh,11vw);line-height:1}
 .tv .clockpanel .next-blind-line{font-size:min(3vh,2.1vw);padding:0}
 .tv .clockpanel .clock-stacks{padding:1vh 0 0}
-.tv .clock-stack-grid{grid-template-columns:repeat(3,1fr);gap:.5vw}
+.tv .clock-stack-grid{grid-template-columns:repeat(var(--stack-count,3),1fr);gap:.5vw}
 .tv .clock-stack strong{font-size:min(3.7vh,2.6vw)}
 .tv .clock-stack>span,.tv .clock-stack small{display:block;font-size:min(2.35vh,1.6vw)}
 .tv .clockpanel .stack-context{font-size:1.8vh;margin-top:.6vh}
@@ -415,3 +415,7 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .settlement-screen .panelhead p{margin:6px 0;color:var(--muted);font-size:16px}
 .settlement-screen .purchase-roster,.playerspanel .purchase-roster{width:100%}
 @media(max-width:600px){.tournament-tabs button{font-size:15px;padding:12px 8px}}
+
+.tv .air-scroll .no-stacks th:first-child{width:15%}
+.tv .air-scroll .no-stacks th:nth-child(2){width:45%}
+.tv .air-scroll .no-stacks :is(th,td):last-child{width:40%;text-align:left}

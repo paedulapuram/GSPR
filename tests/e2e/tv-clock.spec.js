@@ -66,4 +66,24 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await expect(page.locator('#entry-review')).toContainText('$100');
   await page.click('#modal .primary');
   await expect(page.locator('.air-scroll tbody tr').filter({hasText:'Kishore'})).toContainText('2 buy-ins · 0 add-ons');
+
+  const before=await page.evaluate(()=>current().players);
+  const settings=page.locator('[data-action=stack-visibility]');
+  await settings.click();
+  await page.uncheck('#modal [name=high]');
+  await page.click('#modal .primary');
+  await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack','Smallest stack']);
+  await settings.click();
+  await page.uncheck('#modal [name=low]');
+  await page.uncheck('#modal [name=players]');
+  await page.click('#modal .primary');
+  await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack']);
+  await expect(page.locator('.air-scroll th')).toHaveText(['Rank','Player','Status']);
+  await expect(page.locator('.air-scroll tbody tr').first()).toContainText('2 buy-ins');
+  await settings.click();
+  for(const key of ['high','low','players'])await page.check('#modal [name='+key+']');
+  await page.click('#modal .primary');
+  await expect(page.locator('.clock-stack')).toHaveCount(3);
+  await expect(page.locator('.air-scroll th')).toHaveCount(5);
+  expect(await page.evaluate(()=>current().players)).toEqual(before);
 });
