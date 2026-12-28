@@ -49,7 +49,7 @@ assert.equal(tableNumbers(pve,1).live.length,8);
 quickPurchase(p1.id,'plus',true);assert.equal(stats(pve).active.length,17);
 registerSelectedPlayers(pve,{get:k=>k==='seat'?'2':'',getAll:()=>['Manual']});save();
 assert.equal(pve.players.at(-1).table,2);
-assert(players(pve,true).includes('View players'));assert(tvLeaderboard(pve).includes('T1 ·'));
+assert(players(pve,true).includes('View players'));assert(tvSeats(pve).includes('T1 ·'));
 for(const p of pve.players.slice(0,9)){p.out=true;p.chips=0}
 const pool=stats(pve).pool,ledger=JSON.stringify(pve.players.map(p=>[p.chips,p.entries,p.out]));
 action('merge-tables');submit();save();
@@ -117,7 +117,7 @@ for(const preset of [[25,20,15],[15,12,10]]){
     assert(Math.max(...counts)-Math.min(...counts)<=1);assert.equal(event.ends,cutoff);
     if(preset[0]===25)results.push('Draw '+n+' -> '+counts.join('/'));
   }
-  assert(tableSummary(event).includes('Table 3'));assert(tvLeaderboard(event).includes('T3 ·'));
+  assert(tableSummary(event).includes('Table 3'));assert(tvSeats(event).includes('T3 ·'));
   assert.equal(selectedTable(event,{get:()=>3}),3);
   event.ends-=120000;
   for(let n=17;n>=2;n--){
