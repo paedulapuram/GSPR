@@ -24,6 +24,14 @@ test('private room isolates local records, persists changes and detects stale wr
   }
   await page.goto('/')
   await open()
+  await page.evaluate(()=>{
+    const t={id:'check',name:'Layout',players:[],levels:structure(25,5,10),level:0,remaining:1500,buy:100,breakmin:10}
+    db.tournaments=[t];db.selected=t.id;action('tv')
+  })
+  const exit=page.locator('[data-action=exit-tv]')
+  await expect(page.locator('.timer-toolbar > button:first-child')).toContainText('Shared room')
+  await exit.click({timeout:4000})
+  await expect(exit).toHaveCount(0)
   await page.evaluate(()=>{db.playerNames=['Test'];save()})
   await expect.poll(()=>row.version).toBe(2)
   expect(row.data['gspr.botTournaments.v2']).toEqual([{}])

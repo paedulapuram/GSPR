@@ -419,3 +419,40 @@ body:not(.tv) .rightcol{grid-template-columns:1fr}
 .tv .air-scroll .no-stacks th:first-child{width:15%}
 .tv .air-scroll .no-stacks th:nth-child(2){width:45%}
 .tv .air-scroll .no-stacks :is(th,td):last-child{width:40%;text-align:left}
+
+/* Tournament summary and shared-room toolbar */
+.metrics.room-metrics{grid-template-columns:minmax(0,3fr) repeat(2,minmax(0,1fr));gap:.7vw}
+.room-metrics .metric{min-width:0;padding:clamp(8px,1vw,16px)}
+.field-summary{display:grid;grid-template-columns:1fr .8fr .8fr 1.35fr 1.25fr;align-content:center;text-align:center;row-gap:4px;container-type:inline-size}
+.field-summary>div+div{border-left:1px solid var(--line)}
+.room-metrics .field-summary small{font-size:2.95cqw;line-height:1.2;font-weight:600;color:#dbe9e4}
+.field-summary strong{display:block;font-size:5.4cqw;line-height:1.18;font-variant-numeric:tabular-nums}
+.field-summary>div:nth-child(2) strong{color:var(--green)}
+.room-metrics .field-summary .entry-note{grid-column:1/-1;font-size:2.25cqw;color:var(--muted)}
+body .timer-toolbar,body.tv .timer-toolbar{left:1vw;right:1vw;max-width:98vw;justify-content:flex-start;align-items:center;box-sizing:border-box}
+.timer-toolbar [data-action="exit-tv"]{margin-left:auto}
+@media (orientation:landscape){
+ .tv .room-metrics .metric{padding:.75vh .65vw}
+ .tv .field-summary strong{font-size:min(5.55cqw,5.6vh)}
+ .tv .room-metrics .field-summary small{font-size:min(3cqw,3vh)}
+ .tv .room-metrics .field-summary .entry-note{font-size:min(2.25cqw,1.95vh)}
+ body.tv .timer-toolbar{flex-wrap:nowrap;overflow-x:auto}
+ .tv .timer-toolbar button{flex:none}
+ .tv .timer-toolbar [data-action="exit-tv"]{position:sticky;right:0;background:#253932;z-index:1}
+}
+@media(max-width:1050px){
+ body:not(.tv) .metrics.room-metrics{grid-template-columns:1fr 1fr}
+ body:not(.tv) .field-summary{grid-column:1/-1}
+}
+@media(orientation:portrait),(max-width:600px){
+ body .metrics.room-metrics{grid-template-columns:1fr 1fr;gap:8px}
+ .field-summary{grid-column:1/-1;grid-template-columns:repeat(6,1fr);row-gap:10px}
+ .field-summary>div{grid-column:span 2}
+ .field-summary>div:nth-child(n+4){grid-column:span 3}
+ .field-summary>div:nth-child(4){border:0}
+ .room-metrics .field-summary small{font-size:clamp(14px,4cqw,22px)}
+ .room-metrics .field-summary strong{font-size:clamp(24px,8cqw,44px)}
+ .room-metrics .field-summary .entry-note{font-size:14px}
+ body .timer-toolbar,body.tv .timer-toolbar{max-height:25dvh;overflow:auto;flex-wrap:wrap}
+ .room-metrics .metric .number{font-size:clamp(20px,6vw,34px)}
+}

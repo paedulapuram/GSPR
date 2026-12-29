@@ -58,6 +58,8 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await expect(page.locator('.air-scroll tbody td:first-child')).toHaveText(['1','2','3','4','5','6','7','8','9']);
   for(const [width,height] of [[1280,720],[1920,1080],[1440,900]]){
     await page.setViewportSize({width,height});
+    await expect(page.locator('.field-summary strong')).toHaveText(['9','9','1','23,889','215,000']);
+    expect(await page.locator('.field-summary>div').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1))).toBe(true);
     const issues=await page.locator('.air-scroll').evaluate(box=>[box,...box.querySelectorAll('td,th,td small,td span')].filter(c=>c.scrollWidth>c.clientWidth+1||c.scrollHeight>c.clientHeight+1).map(c=>[c.tagName,c.textContent.slice(0,20),c.scrollHeight,c.clientHeight,c.scrollWidth,c.clientWidth]));
     expect(issues).toEqual([]);
   }

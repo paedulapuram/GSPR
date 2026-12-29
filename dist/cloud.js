@@ -102,7 +102,7 @@ globalThis.GSPRCloud=(()=>{
         tv=false
         view='overview'
         bar=document.createElement('button')
-        bar.style='position:fixed;bottom:6px;right:8px;z-index:9999;background:#144438;color:white;padding:6px 12px;font-size:13px'
+        bar.style='position:fixed;bottom:6px;left:8px;z-index:9999;background:#144438;color:white;padding:6px 12px;font-size:13px'
         bar.onclick=()=>conflict?download():syncCloud()
         document.body.append(bar)
         apply(row)
@@ -112,7 +112,14 @@ globalThis.GSPRCloud=(()=>{
       finally{button.disabled=false}
     }
   }
-  return {login:loginCloud,download,get active(){return !!room},
+  function placeStatus(){
+    if(!bar)return
+    const toolbar=document.querySelector('.timer-toolbar')
+    bar.style.position=toolbar?'static':'fixed'
+    if(toolbar)toolbar.prepend(bar)
+    else document.body.append(bar)
+  }
+  return {login:loginCloud,download,placeStatus,get active(){return !!room},
     get storage(){return room?{getItem:k=>JSON.stringify(room[k]??null),setItem:(k,v)=>change(k,JSON.parse(v))}:null},
     save(value){
       const copy=structuredClone(value)
