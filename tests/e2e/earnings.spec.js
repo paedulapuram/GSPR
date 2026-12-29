@@ -20,8 +20,8 @@ test('Rank gross tournament points independently of finish counts and export a P
  await page.click('[data-view=earnings]');
  await expect(page.locator('h1')).toHaveText('All-Time Leaderboard');
  const table=page.locator('.points-panel table');
- await expect(table.locator('th')).toHaveText(['Rank','Player','Tournaments played','Buy-ins','Rebuys','In the points','Total points']);
- await expect(table.locator('tbody td')).toHaveText(['1','Bob','2','2','1','1','33,998','2','Carl','2','2','0','1','26,998','3','Ada','2','2','0','2','19,004']);
+ await expect(table.locator('th')).toHaveText(['Rank','Player','Tournaments played','Buy-ins','Rebuys','Add-ons','In the points','Total points']);
+ await expect(table.locator('tbody td')).toHaveText(['1','Bob','2','2','1','1','1','33,998','2','Carl','2','2','0','0','1','26,998','3','Ada','2','2','0','0','2','19,004']);
  await expect(page.locator('.content')).not.toContainText(/\$|total buy-ins|food/i);
  expect(await table.evaluate(el=>el.parentElement.getBoundingClientRect().right<=innerWidth && el.parentElement.scrollWidth>=el.offsetWidth)).toBeTruthy();
  const toggle=page.locator('#toggle-earnings');

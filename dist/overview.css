@@ -175,7 +175,7 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 .points-panel .panelhead{gap:12px;flex-wrap:wrap}
 .points-panel .panelhead .row{flex-wrap:wrap}
 .points-scroll{overflow-x:auto}
-.points-panel table.revealed{min-width:1090px;table-layout:auto}
+.points-panel table.revealed{min-width:1180px;table-layout:auto}
 .points-panel .revealed tr>:is(th,td){width:auto;padding:12px 8px;font-size:15px}
 .points-panel .revealed tr>th{font-size:12px}
 .points-panel .revealed tr>.prize-total{text-align:right}
@@ -189,6 +189,6 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 @media(max-width:700px){.points-panel th .board-icon{display:block;margin:0 auto 4px}.points-panel th:nth-child(2) .board-icon{margin-left:0}.points-panel th:last-child .board-icon{margin-right:0}}
 @media(max-width:700px){.points-panel{overflow-x:auto}.points-panel table{min-width:345px}.points-panel th{font-size:11px;text-transform:none}.points-panel b{min-width:25px}}
 
-.points-panel table:not(.revealed){min-width:720px;table-layout:auto}
+.points-panel table:not(.revealed){min-width:820px;table-layout:auto}
 .points-panel table:not(.revealed) tr>:is(th,td){width:auto}
 .points-panel table:not(.revealed) tr>:last-child{padding-right:14px;white-space:nowrap}

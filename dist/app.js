@@ -240,10 +240,11 @@ function tournamentPoints(events){
     for(const r of result.rows){
       if(!r.entered)continue;
       const name=r.name.trim().replace(/\s+/g,' '),key=name.toLowerCase();
-      const player=totals.get(key)||{name,played:0,inPoints:0,points:0,buyIns:0,buyInCount:0,rebuyCount:0,pending:false};
+      const player=totals.get(key)||{name,played:0,inPoints:0,points:0,buyIns:0,buyInCount:0,rebuyCount:0,addonCount:0,pending:false};
       player.buyIns+=r.cost;
       player.buyInCount+=r.buyInCount;
       player.rebuyCount+=r.rebuys;
+      player.addonCount+=r.addonCount;
       if(!scored)player.pending=true;
       if(!played.has(key)){
         player.played++;
@@ -350,30 +351,30 @@ function allTimeBoard(){
     <div class="panelhead row between"><strong>${count} tournament${count===1?'':'s'} · ${rows.length} players</strong>
       <div class="row"><button id="toggle-earnings" aria-expanded="false">Show earnings</button>
       <button class="primary" id="points-download">Download PNG</button></div></div>
-    <div class="points-scroll"><table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>Buy-ins</th><th>Rebuys</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.buyInCount}</td><td>${r.rebuyCount}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="points-scroll"><table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>Buy-ins</th><th>Rebuys</th><th>Add-ons</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.buyInCount}</td><td>${r.rebuyCount}</td><td>${r.addonCount}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table></div>
     </section>`;
 }
 function pointsPNG({count,rows}){
   const cv=document.createElement('canvas'),c=cv.getContext('2d');
-  cv.width=1670;cv.height=400+rows.length*96;
+  cv.width=1830;cv.height=400+rows.length*96;
   const ink='#102f39',mint='#92ebcd';
   function label(s,x,y,size,color=ink,align='left',max=1200){
     c.fillStyle=color;c.textAlign=align;c.font='bold '+size+'px Arial';c.fillText(s,x,y,max);
   }
   c.fillStyle='#fafbf9';c.fillRect(0,0,cv.width,cv.height);
-  c.fillStyle=ink;c.fillRect(0,0,1670,245);
+  c.fillStyle=ink;c.fillRect(0,0,1830,245);
   label('GSPR    /    ALL-TIME LEADERBOARD',58,86,54,mint);
   label(count+' tournaments   ·   '+rows.length+' players',58,184,64,'white');
-  c.fillStyle='#006956';c.fillRect(40,276,1590,84);
+  c.fillStyle='#006956';c.fillRect(40,276,1750,84);
   label('Rank',125,332,36,'white','center');label('Player',195,332,36,'white');
-  label('Tournaments played',620,332,30,'white','center');label('Buy-ins',850,332,30,'white','center');label('Rebuys',1010,332,30,'white','center');label('In the points',1215,332,30,'white','center');label('Total points',1590,332,36,'white','right');
+  label('Tournaments played',620,332,30,'white','center');label('Buy-ins',850,332,30,'white','center');label('Rebuys',1010,332,30,'white','center');label('Add-ons',1170,332,30,'white','center');label('In the points',1375,332,30,'white','center');label('Total points',1750,332,36,'white','right');
   rows.forEach((r,i)=>{
     const y=360+i*96;
-    c.fillStyle=i%2?'#fff':'#eaf2f2';c.fillRect(40,y,1590,96);
+    c.fillStyle=i%2?'#fff':'#eaf2f2';c.fillRect(40,y,1750,96);
     if(r.rank<=3){c.fillStyle=['','#ffda80','#ccd9e3','#edb68a'][r.rank];c.beginPath();c.arc(125,y+48,34,0,Math.PI*2);c.fill()}
     label(r.rank,125,y+63,42,ink,'center');label(r.name,195,y+64,44,ink,'left',260);
-    label(r.played,620,y+64,44,ink,'center');label(r.buyInCount,850,y+64,44,ink,'center');label(r.rebuyCount,1010,y+64,44,ink,'center');label(r.inPoints,1215,y+64,44,ink,'center');label(fmt(r.points),1590,y+64,47,'#006956','right',255);
+    label(r.played,620,y+64,44,ink,'center');label(r.buyInCount,850,y+64,44,ink,'center');label(r.rebuyCount,1010,y+64,44,ink,'center');label(r.addonCount,1170,y+64,44,ink,'center');label(r.inPoints,1375,y+64,44,ink,'center');label(fmt(r.points),1750,y+64,47,'#006956','right',255);
   });
   return cv.toDataURL('image/png');
 }
@@ -1363,7 +1364,7 @@ function players(t,full){
  const awards=t.podium?.length&&tournamentStatus(t)==='past'?settlementData(t,t.podium):null;
  return `${tableSummary(t)}<section class="panel playerspanel"><div class="panelhead row between"><div><h2>${full?'Players & buy-ins':'The field'} · ${esc(t.name)} <small> / ${t.players.length} players</small></h2>
  <p class="muted">Prize pool ${money(s.pool)} · Fees ${money(s.fees)} · ${s.rebuys} rebuys · ${s.addons} add-ons</p></div><div class="row player-tools">${t.tableCount||t.completedAt?'':'<button data-action="move-player">Move player</button><button data-action="draw-tables">Draw tables</button>'}<button data-action="purchase-settings">Buy-in setup</button><button data-action="chip-counts">Update stacks</button><button data-action="show-stacks">${t.showStacks?'Hide':'Display'} player stacks</button><button class="primary" data-action="add">+ Add player</button><button data-action="select-players">Select players</button></div></div>
- ${t.players.length?`<div class="tablewrap"><table class="purchase-roster"><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>One add-on</th><th>Total buy-ins</th><th>Chip stack</th><th>Status</th><th>Manage</th></tr></thead><tbody>
+ ${t.players.length?`<div class="tablewrap"><table class="purchase-roster"><thead><tr><th>Player</th><th>Buy-in</th><th>Rebuys</th><th>Add-ons</th><th>One add-on</th><th>Total buy-ins</th><th>Chip stack</th><th>Status</th><th>Manage</th></tr></thead><tbody>
  ${t.players.map(p=>{const initial=p.entries.find(e=>e.kind==='buyin'),rebuys=p.entries.filter(e=>e.kind==='rebuy'),addon=p.entries.find(e=>e.kind==='addon'),sum=p.entries.reduce((s,e)=>s+e.buy,0),fees=p.entries.reduce((s,e)=>s+e.fee,0);return `<tr><td><span class="person">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${seatControl(t,p)}</td><td><label class="choice"><input type="checkbox" ${initial?'checked':''} data-buyin="${p.id}" aria-label="Buy-in for ${esc(p.name)}">${money(initial?.buy||0)}</label><small>${fmt(initial?.chips||0)} chips</small></td><td><div class="row counter"><button data-player="${p.id}" data-intent="minus" aria-label="Remove rebuy for ${esc(p.name)}" ${!rebuys.length?'disabled':''}>−</button><strong>${rebuys.length}</strong><button data-player="${p.id}" data-intent="plus" aria-label="Add rebuy for ${esc(p.name)}">+</button></div><small>${money(rebuys.reduce((s,e)=>s+e.buy,0))}</small></td><td><label class="choice"><input type="checkbox" name="addon-${p.id}" data-player="${p.id}" data-intent="addon" ${addon?'checked':''} ${!addon&&(p.out||!p.entries.length)?'disabled':''} aria-label="Add-on for ${esc(p.name)}">${money(addon?.buy??t.addon)}</label><br><small data-addon-status="${p.id}">${addon?'1 / 1 used':addonAvailable(t)?'Available':'After level 5 completes'}</small></td><td><strong>${money(sum)}</strong><br><small>+ ${money(fees)} fees · ${money(sum+fees)} total</small></td>     <td>${rosterStack(t,p,s)}${!p.out&&p.entries.length?`<br><button class="edit-count" data-count-player="${esc(p.id)}" aria-label="Edit stack for ${esc(p.name)}">Edit stack</button>`:''}</td>
 <td>${rosterStatus(p,awards?.valid?awards.rows.some(r=>r.id===p.id&&r.prize>0):p.inMoney)}</td><td><div class="row"><button data-player="${p.id}">Manage</button>${canRemoveRegistration(t)?`<button data-remove-registration="${esc(p.id)}" aria-label="Delete ${esc(p.name)} from tournament">Delete</button>`:''}${!p.out&&p.entries.length?`<button data-player="${p.id}" data-intent="eliminate">Eliminate</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No players yet. Add a player with the tournament’s default buy-in.</div>'}</section>`;}
 function blindToggle(){
