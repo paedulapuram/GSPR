@@ -37,7 +37,7 @@ function settlementData(t, places = [], deal=t.deal) {
     const bought = total(e=>Number(e.chips));
     const end = p.out ? 0 : Number(p.chips);
     const delta = end-bought;
-    return {id:p.id,name:p.name,entered:entries.length>0,initial:amount('buyin'),
+    return {id:p.id,name:p.name,entered:entries.length>0,buyInCount:entries.filter(e=>e.kind==='buyin').length,initial:amount('buyin'),
       rebuys:entries.filter(e=>e.kind==='rebuy').length,rebuy:amount('rebuy'),addon:amount('addon'),
       fees,buys,cost:buys+fees,paid,foodCollected:p.foodCollected||0,bought,end,delta,chipValue:t.stack?Math.round(delta*cents(t.buy)/t.stack):0};
   });

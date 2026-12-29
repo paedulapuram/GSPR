@@ -240,8 +240,10 @@ function tournamentPoints(events){
     for(const r of result.rows){
       if(!r.entered)continue;
       const name=r.name.trim().replace(/\s+/g,' '),key=name.toLowerCase();
-      const player=totals.get(key)||{name,played:0,inPoints:0,points:0,buyIns:0,pending:false};
+      const player=totals.get(key)||{name,played:0,inPoints:0,points:0,buyIns:0,buyInCount:0,rebuyCount:0,pending:false};
       player.buyIns+=r.cost;
+      player.buyInCount+=r.buyInCount;
+      player.rebuyCount+=r.rebuys;
       if(!scored)player.pending=true;
       if(!played.has(key)){
         player.played++;
@@ -348,30 +350,30 @@ function allTimeBoard(){
     <div class="panelhead row between"><strong>${count} tournament${count===1?'':'s'} · ${rows.length} players</strong>
       <div class="row"><button id="toggle-earnings" aria-expanded="false">Show earnings</button>
       <button class="primary" id="points-download">Download PNG</button></div></div>
-    <div class="points-scroll"><table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="points-scroll"><table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>Buy-ins</th><th>Rebuys</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.buyInCount}</td><td>${r.rebuyCount}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table></div>
     </section>`;
 }
 function pointsPNG({count,rows}){
   const cv=document.createElement('canvas'),c=cv.getContext('2d');
-  cv.width=1350;cv.height=400+rows.length*96;
+  cv.width=1670;cv.height=400+rows.length*96;
   const ink='#102f39',mint='#92ebcd';
   function label(s,x,y,size,color=ink,align='left',max=1200){
     c.fillStyle=color;c.textAlign=align;c.font='bold '+size+'px Arial';c.fillText(s,x,y,max);
   }
   c.fillStyle='#fafbf9';c.fillRect(0,0,cv.width,cv.height);
-  c.fillStyle=ink;c.fillRect(0,0,1350,245);
+  c.fillStyle=ink;c.fillRect(0,0,1670,245);
   label('GSPR    /    ALL-TIME LEADERBOARD',58,86,54,mint);
   label(count+' tournaments   ·   '+rows.length+' players',58,184,64,'white');
-  c.fillStyle='#006956';c.fillRect(40,276,1270,84);
+  c.fillStyle='#006956';c.fillRect(40,276,1590,84);
   label('Rank',125,332,36,'white','center');label('Player',195,332,36,'white');
-  label('Tournaments played',620,332,30,'white','center');label('In the points',895,332,30,'white','center');label('Total points',1270,332,36,'white','right');
+  label('Tournaments played',620,332,30,'white','center');label('Buy-ins',850,332,30,'white','center');label('Rebuys',1010,332,30,'white','center');label('In the points',1215,332,30,'white','center');label('Total points',1590,332,36,'white','right');
   rows.forEach((r,i)=>{
     const y=360+i*96;
-    c.fillStyle=i%2?'#fff':'#eaf2f2';c.fillRect(40,y,1270,96);
+    c.fillStyle=i%2?'#fff':'#eaf2f2';c.fillRect(40,y,1590,96);
     if(r.rank<=3){c.fillStyle=['','#ffda80','#ccd9e3','#edb68a'][r.rank];c.beginPath();c.arc(125,y+48,34,0,Math.PI*2);c.fill()}
     label(r.rank,125,y+63,42,ink,'center');label(r.name,195,y+64,44,ink,'left',260);
-    label(r.played,620,y+64,44,ink,'center');label(r.inPoints,895,y+64,44,ink,'center');label(fmt(r.points),1270,y+64,47,'#006956','right',255);
+    label(r.played,620,y+64,44,ink,'center');label(r.buyInCount,850,y+64,44,ink,'center');label(r.rebuyCount,1010,y+64,44,ink,'center');label(r.inPoints,1215,y+64,44,ink,'center');label(fmt(r.points),1590,y+64,47,'#006956','right',255);
   });
   return cv.toDataURL('image/png');
 }
