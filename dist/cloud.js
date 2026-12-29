@@ -77,7 +77,7 @@ globalThis.GSPRCloud=(()=>{
   }
   function loginCloud(){
     const d=document.createElement('dialog')
-    d.innerHTML='<form style="padding:24px;display:grid;gap:16px"><h2>Shared room</h2>Use your approved GSPR account.<label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><div role="alert"></div><button class="primary">Open room</button><button type="button">Cancel</button></form>'
+    d.innerHTML='<form style="padding:24px;display:grid;gap:16px"><h2>Shared room</h2>Use your approved GSPR account.<label>Email or username<input name="email" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><div role="alert"></div><button class="primary">Open room</button><button type="button">Cancel</button></form>'
     document.body.append(d)
     d.showModal()
     const f=d.querySelector('form'),button=f.querySelector('button'),error=f.querySelector('[role=alert]')
@@ -88,7 +88,10 @@ globalThis.GSPRCloud=(()=>{
       button.disabled=true
       error.textContent='Connecting…'
       try{
-        await auth('password',{email:f.elements.email.value.trim(),password:f.elements.pass.value})
+        const login=f.elements.email.value.trim()
+        const email=login.toLowerCase()==='gspradmin'?'gspradmin-7e4b31d9@example.com':login
+        if(!email.includes('@')){error.textContent='Enter your approved username or email.';return}
+        await auth('password',{email,password:f.elements.pass.value})
         const [row]=await request(path+'&select=data,version')
         if(!d.open)return
         if(!row){error.textContent='No shared room available. Check membership and import status.';return}
@@ -105,7 +108,7 @@ globalThis.GSPRCloud=(()=>{
         apply(row)
         setInterval(syncCloud,12000)
         window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
-      }catch{error.textContent='Could not open the room. Check your email, password and connection.'}
+      }catch{error.textContent='Could not open the room. Check your login, password and connection.'}
       finally{button.disabled=false}
     }
   }
