@@ -58,7 +58,10 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await expect(page.locator('.air-scroll tbody td:first-child')).toHaveText(['1','2','3','4','5','6','7','8','9']);
   for(const [width,height] of [[1280,720],[1920,1080],[1440,900]]){
     await page.setViewportSize({width,height});
-    await expect(page.locator('.field-summary strong')).toHaveText(['9','9','1','23,889','215,000']);
+    await expect(page.locator('.field-summary strong')).toHaveText(['9','9','9','1','1']);
+    await expect(page.locator('.field-summary small')).toHaveText(['Registered players','Players in play','Buy-ins','Rebuys','Add-ons']);
+    await expect(page.locator('.clock-stack strong').first()).toContainText('23,889');
+    await expect(page.locator('.clock-stack strong').nth(1)).toContainText('215,000');
     expect(await page.locator('.field-summary>div').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1))).toBe(true);
     const issues=await page.locator('.air-scroll').evaluate(box=>[box,...box.querySelectorAll('td,th,td small,td span')].filter(c=>c.scrollWidth>c.clientWidth+1||c.scrollHeight>c.clientHeight+1).map(c=>[c.tagName,c.textContent.slice(0,20),c.scrollHeight,c.clientHeight,c.scrollWidth,c.clientWidth]));
     expect(issues).toEqual([]);
@@ -72,23 +75,26 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await page.click('#modal .primary');
   await expect(page.locator('.air-scroll tbody tr').filter({hasText:'Kishore'})).toContainText('2 buy-ins · 0 add-ons');
 
+  await expect(page.locator('.field-summary strong')).toHaveText(['9','9','9','2','1']);
+  await expect(page.locator('.clock-stack strong').nth(1)).toContainText('235,000');
+  await expect(page.locator('.room-metrics')).toContainText('$1,150');
   const before=await page.evaluate(()=>current().players);
   const settings=page.locator('[data-action=stack-visibility]');
   await settings.click();
   await page.uncheck('#modal [name=high]');
   await page.click('#modal .primary');
-  await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack','Smallest stack']);
+  await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack','Total chips in play','Smallest stack']);
   await settings.click();
   await page.uncheck('#modal [name=low]');
   await page.uncheck('#modal [name=players]');
   await page.click('#modal .primary');
-  await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack']);
+  await expect(page.locator('.clock-stack>span')).toHaveText(['Average stack','Total chips in play']);
   await expect(page.locator('.air-scroll th')).toHaveText(['Seat','Player','Status']);
   await expect(page.locator('.air-scroll tbody tr').first()).toContainText('2 buy-ins');
   await settings.click();
   for(const key of ['high','low','players'])await page.check('#modal [name='+key+']');
   await page.click('#modal .primary');
-  await expect(page.locator('.clock-stack')).toHaveCount(3);
+  await expect(page.locator('.clock-stack')).toHaveCount(4);
   await expect(page.locator('.air-scroll th')).toHaveCount(5);
   expect(await page.evaluate(()=>current().players)).toEqual(before);
   await page.evaluate(()=>{
@@ -100,5 +106,6 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   });
   await expect(page.locator('.air-player span')).toHaveText(['AG','Kishore','Alex','Vipin','Prem','Rahul','Prashu','Chandu','Manish']);
   await expect(page.locator('.air-scroll tbody td:first-child')).toHaveText(['1','2','4','5','6','7','8','9','—']);
+  await expect(page.locator('.field-summary strong')).toHaveText(['9','8','9','2','1']);
   await expect(page.locator('.air-scroll tbody tr').last()).toContainText('Eliminated');
 });
