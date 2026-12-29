@@ -109,3 +109,40 @@ test('TV names, seat numbers and purchase totals fit nine rows',async({page})=>{
   await expect(page.locator('.field-summary strong')).toHaveText(['9','8','9','2','1']);
   await expect(page.locator('.air-scroll tbody tr').last()).toContainText('Eliminated');
 });
+
+test('TV elimination and bulk add-ons preserve purchases and exclude players who are out',async({page})=>{
+  await page.goto('/');
+  await page.evaluate(()=>{
+    signed=true;
+    const players=['A','B','C','D','E'].map((name,i)=>({name,id:name,table:1,seatNo:i+1,chips:i===4?0:20000,
+      entries:i===4?[]:[{kind:'buyin',buy:100,chips:20000,fee:0}]}));
+    db={selected:'bulk',tournaments:[{id:'bulk',name:'TV test',players,tableCount:1,levels:structure(25,5,10),
+      level:5,remaining:600,buy:100,stack:20000,fee:0,breakmin:10}]};
+    action('tv');
+  });
+  const tool=a=>page.locator('.timer-toolbar [data-action='+a+']');
+  const apply=page.locator('#modal .primary');
+  await expect(tool('add')).toHaveCount(0);
+  await expect(tool('select-players')).toBeVisible();
+  await tool('live-eliminate').click();
+  await page.selectOption('[name=eliminate-player]','A');
+  await apply.click();
+  await expect(page.locator('.field-summary strong')).toHaveText(['5','3','4','0','0']);
+  await tool('live-addons').click();
+  await expect(page.locator('#addon-list input[value=A]')).toHaveCount(0);
+  await expect(page.locator('#addon-list input[value=E]')).toBeDisabled();
+  await page.check('#addon-list input[value=B]');
+  await expect(page.locator('#addon-total')).toContainText('$50 · +15,000 chips');
+  await apply.click();
+  await tool('live-addons').click();
+  await expect(page.locator('#addon-list input[value=B]')).toBeDisabled();
+  await page.check('#all-addons');
+  await expect(page.locator('#addon-total')).toContainText('2 selected · $100 · +30,000 chips');
+  await apply.click();
+  await expect(page.locator('.field-summary strong')).toHaveText(['5','3','4','0','3']);
+  await expect(page.locator('.room-metrics')).toContainText('$550');
+  await expect(page.locator('.clock-stack strong').nth(1)).toContainText('125,000');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(key)).tournaments[0].players.map(p=>[!!p.out,p.chips,p.entries.length]))).toEqual([[true,0,1],[false,35000,2],[false,35000,2],[false,35000,2],[false,0,0]]);
+  await tool('live-addons').click();
+  await expect(apply).toBeDisabled();
+});

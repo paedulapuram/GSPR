@@ -464,3 +464,9 @@ body .timer-toolbar,body.tv .timer-toolbar{left:1vw;right:1vw;max-width:98vw;jus
  .clockpanel .clock-stack small{display:block;font-size:clamp(16px,4vw,22px)}
  .clockpanel .clock-stack>span{font-size:clamp(15px,4vw,22px)}
 }
+#addon-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;max-height:42dvh;overflow:auto;padding:3px}
+#addon-list .choice{margin:0}
+#addon-total{display:block;color:var(--green)}
+@media (orientation:landscape){
+ body.tv .timer-toolbar button{padding-inline:.34vw;font-size:min(1.85vh,1vw)}
+}
