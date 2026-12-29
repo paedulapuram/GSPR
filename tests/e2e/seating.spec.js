@@ -5,12 +5,15 @@ test('shuffled table and seat assignments survive reload',async({page})=>{
   await page.getByLabel('Username').fill('admin');
   await page.getByLabel('Password').fill('admin');
   await click('Sign in');
-  await page.locator('[data-action=create]').first().click();
+  await page.locator('[data-view=create]').click();
   await click('Create custom tournament');
   await page.locator('#modal [name=name]').fill('Seat test');
   await page.locator('[name=newPlayers]').fill('Alex\nBlair\nCasey\nDev\nEli\nFran\nGus');
   await click('Save tournament');
   await click('Open tournament');
+  await expect(page.locator('.heading :is([data-action=add],[data-action=select-players],[data-action=create])')).toHaveCount(0);
+  await expect(page.locator('[data-action=add]')).toBeVisible();
+  await expect(page.locator('[data-action=select-players]')).toBeVisible();
   await click('Draw tables');
   await page.selectOption('#draw-count','3');
   await click('Shuffle again');

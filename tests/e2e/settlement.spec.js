@@ -12,7 +12,7 @@ test('settlement is gated, saved per tournament and exportable', async ({page})=
   await page.getByLabel('Username').fill('admin');
   await page.getByLabel('Password').fill('admin');
   await button('Sign in').click();
-  await page.locator('[data-action=create]').first().click();
+  await page.locator('[data-view=create]').click();
   await page.locator('[data-action=custom-create]').click();
   await page.locator('#modal [name=name]').fill('Settlement test');
   await page.locator('[name=newPlayers]').fill('Alex\nBlair\nCasey\nDev');

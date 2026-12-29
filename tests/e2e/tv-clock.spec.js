@@ -4,7 +4,7 @@ test('TV countdown and level labels', async ({page})=>{
   await page.getByLabel('Username').fill('admin');
   await page.getByLabel('Password').fill('admin');
   await page.getByRole('button',{name:'Sign in'}).click();
-  await page.locator('[data-action=create]').first().click();
+  await page.locator('[data-view=create]').click();
   await page.locator('[data-action=custom-create]').click();
   await page.locator('#modal [name=name]').fill('TV clock test');
   await page.locator('#modal [name=date]').fill('2099-12-24');
