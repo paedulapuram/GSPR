@@ -12,6 +12,7 @@ test('Rank gross tournament points independently of finish counts and export a P
    a.foodBill=[{id:'1',paid:2000,sharing:true},{id:'2',sharing:true}];
    const b=game('two',['Carl','ada'],[13499,6501]);
    const tournaments=[a,b,game('pending',['Bob','Carl']),{...a,id:'demo',sample:true}];
+   tournaments[2].players[0].entries.push({kind:'rebuy',buy:100,fee:5,chips:20000},{kind:'addon',buy:50,fee:0,chips:15000});
    localStorage.setItem('gspr.room.v1',JSON.stringify({selected:'one',tournaments}));
  });
  await page.reload();
@@ -36,7 +37,8 @@ test('Rank gross tournament points independently of finish counts and export a P
  await expect(table.locator('.prize-total')).toHaveCount(0);
  if(process.env.GSPR_BOARD_PIN){
    await unlock(process.env.GSPR_BOARD_PIN);
-   await expect(table.locator('.prize-total')).toHaveText(['Total earnings','$169.99','$134.99','$95.02']);
+   await expect(table.locator('.prize-total')).toHaveText(['Total buy-ins','Total earnings','Net profit / loss',
+     '$365.00','$169.99','-$195.01*','$210.00','$134.99','-$75.01*','$210.00','$95.02','-$114.98']);
    await toggle.click();
    await expect(table.locator('.prize-total')).toHaveCount(0);
    await unlock(process.env.GSPR_BOARD_PIN);

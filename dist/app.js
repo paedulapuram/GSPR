@@ -240,7 +240,9 @@ function tournamentPoints(events){
     for(const r of result.rows){
       if(!r.entered)continue;
       const name=r.name.trim().replace(/\s+/g,' '),key=name.toLowerCase();
-      const player=totals.get(key)||{name,played:0,inPoints:0,points:0};
+      const player=totals.get(key)||{name,played:0,inPoints:0,points:0,buyIns:0,pending:false};
+      player.buyIns+=r.cost;
+      if(!scored)player.pending=true;
       if(!played.has(key)){
         player.played++;
         played.add(key);
@@ -269,7 +271,7 @@ async function checkEarningsPassword(value){
 function toggleEarnings(button){
   const table=button.closest('.points-panel').querySelector('table');
   if(table.classList.contains('revealed')){
-    table.querySelectorAll('.prize-total').forEach(cell=>cell.remove());
+    button.closest('.points-panel').querySelectorAll('.prize-total').forEach(cell=>cell.remove());
     table.classList.remove('revealed');
     button.textContent='Show earnings';
     button.setAttribute('aria-expanded','false');
@@ -297,12 +299,28 @@ function toggleEarnings(button){
       }
       const scores=tournamentPoints(db.tournaments).rows;
       const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+      const headings=['Total buy-ins','Total earnings','Net profit / loss'];
       Array.from(table.rows).forEach((row,i)=>{
-        const cell=document.createElement(i?'td':'th');
-        cell.className='prize-total';
-        cell.textContent=i?currency.format(scores[i-1].points/200):'Total earnings';
-        row.append(cell);
+        const player=scores[i-1];
+        const earnings=player?.points/2;
+        const values=i?[player.buyIns,earnings,earnings-player.buyIns]:headings;
+        values.forEach((value,index)=>{
+          const cell=document.createElement(i?'td':'th');
+          cell.className='prize-total';
+          cell.textContent=i?currency.format(value/100):value;
+          if(i&&index===2){
+            cell.classList.add(value<0?'loss':value>0?'gain':'even');
+            if(value>0)cell.textContent='+'+cell.textContent;
+            if(player.pending)cell.textContent+='*';
+          }
+          row.append(cell);
+        });
       });
+      const note=document.createElement('p');
+      note.className='prize-total muted';
+      note.textContent='Buy-ins include rebuys, add-ons and entry fees. Food is excluded.'+
+        (scores.some(p=>p.pending)?' * Provisional until all prizes are confirmed.':'');
+      table.parentElement.after(note);
       table.classList.add('revealed');
       button.textContent='Hide earnings';
       button.setAttribute('aria-expanded','true');
@@ -330,8 +348,8 @@ function allTimeBoard(){
     <div class="panelhead row between"><strong>${count} tournament${count===1?'':'s'} · ${rows.length} players</strong>
       <div class="row"><button id="toggle-earnings" aria-expanded="false">Show earnings</button>
       <button class="primary" id="points-download">Download PNG</button></div></div>
-    <table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
-    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table>
+    <div class="points-scroll"><table aria-label="All-time tournament points"><thead><tr><th>${boardIcon('rank')}Rank</th><th>${boardIcon('player')}Player</th><th>${boardIcon('games')}Tournaments played</th><th>${boardIcon('trophy')}In the points</th><th>${boardIcon('points')}Total points</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td><b class="medal-${r.rank}">${r.rank}</b></td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.inPoints}</td><td>${fmt(r.points)}</td></tr>`).join('')}</tbody></table></div>
     </section>`;
 }
 function pointsPNG({count,rows}){

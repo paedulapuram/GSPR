@@ -174,18 +174,17 @@ body:has(.event-room) .topbar select{width:min(100%,360px)}
 @media(max-width:600px){.points-panel :is(th,td){padding:12px 3px}.points-panel .panelhead{padding:14px;gap:12px;flex-wrap:wrap}}
 .points-panel .panelhead{gap:12px;flex-wrap:wrap}
 .points-panel .panelhead .row{flex-wrap:wrap}
-.points-panel .revealed :is(th,td):first-child{width:11%}
-.points-panel .revealed :is(th,td):nth-child(2){width:19%}
-.points-panel .revealed :is(th,td):nth-child(3){width:20%}
-.points-panel .revealed :is(th,td):nth-child(4){width:14%}
-.points-panel .revealed :is(th,td):last-child{width:19%;padding-right:2%}
-@media(max-width:650px){
- .points-panel .revealed :is(th,td){padding:12px 2px;font-size:clamp(11px,3.25vw,15px)}
- .points-panel .revealed th{font-size:10px;text-transform:none}
- .points-panel .revealed b{min-width:24px;height:24px}
-}
-
+.points-scroll{overflow-x:auto}
+.points-panel table.revealed{min-width:890px;table-layout:auto}
+.points-panel .revealed tr>:is(th,td){width:auto;padding:12px 8px;font-size:15px}
+.points-panel .revealed tr>th{font-size:12px}
+.points-panel .revealed tr>.prize-total{text-align:right}
+.points-panel .revealed td.prize-total{white-space:nowrap}
+.points-panel .revealed td.loss{color:#ff998d}
+.points-panel .revealed td.even{color:var(--muted)}
+.points-panel p.prize-total{padding:12px 18px}
+.points-panel .revealed tr>:nth-child(2){position:sticky;left:0;background:#20332f;min-width:100px;max-width:165px}
 .points-panel .board-icon{display:inline-block;width:1.2em;height:1.2em;vertical-align:middle;margin-right:.4em;color:#9fe6c4}
 .points-panel .icon-trophy,.points-panel .icon-points{color:#ffda80}
 @media(max-width:700px){.points-panel th .board-icon{display:block;margin:0 auto 4px}.points-panel th:nth-child(2) .board-icon{margin-left:0}.points-panel th:last-child .board-icon{margin-right:0}}
-@media(max-width:700px){.points-panel{overflow-x:auto}.points-panel table{min-width:345px}.points-panel table.revealed{min-width:420px}.points-panel th{font-size:11px;text-transform:none}.points-panel b{min-width:25px}}
+@media(max-width:700px){.points-panel{overflow-x:auto}.points-panel table{min-width:345px}.points-panel th{font-size:11px;text-transform:none}.points-panel b{min-width:25px}}
