@@ -98,6 +98,7 @@ globalThis.GSPRCloud=(()=>{
         if(!Array.isArray(row.data?.[key]?.tournaments))throw Error()
         d.close()
         sessionStorage.removeItem('gspr.admin')
+        leaderboardVisible=false
         signed=true
         tv=false
         view='overview'

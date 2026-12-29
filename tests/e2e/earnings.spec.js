@@ -1,4 +1,37 @@
 const {test,expect}=require('@playwright/test');
+async function visibility(page,choice='show'){
+ const pin=process.env.GSPR_BOARD_PIN;
+ if(!pin)await page.evaluate(()=>{checkEarningsPassword=async value=>value==='fixture'});
+ await page.click('#board-passcode');
+ const dialog=page.locator('#modal');
+ await expect(dialog.locator('.primary')).toBeDisabled();
+ await dialog.locator('[name=pin]').fill(pin||'fixture');
+ await dialog.locator('[name=show]').check();
+ await dialog.locator('[name='+choice+']').check();
+ await expect(dialog.locator(choice==='show'?'[name=hide]':'[name=show]')).not.toBeChecked();
+ await dialog.locator('.primary').click();
+ await expect(dialog).not.toBeVisible();
+}
+async function openBoard(page){
+ await expect(page.locator('[data-view=earnings]')).toHaveCount(0);
+ await visibility(page);
+ await page.click('[data-view=earnings]');
+}
+test('Leaderboard requires Apply and hides immediately from the active page',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>sessionStorage.setItem('gspr.admin','yes'));
+ await page.reload();
+ await page.click('#board-passcode');
+ await page.fill('#modal [name=pin]','invalid');
+ await page.check('#modal [name=show]');
+ await page.click('#modal .primary');
+ await expect(page.locator('#modal [role=alert]')).toContainText('Incorrect passcode');
+ await page.click('#modal [type=button]');
+ await openBoard(page);
+ await visibility(page,'hide');
+ await expect(page.locator('h1')).toHaveText('Room overview');
+ await expect(page.locator('[data-view=earnings],.points-panel')).toHaveCount(0);
+});
 test('Rank gross tournament points independently of finish counts and export a PNG', async({page})=>{
  await page.goto('/');
  await page.evaluate(()=>{
@@ -17,7 +50,7 @@ test('Rank gross tournament points independently of finish counts and export a P
  });
  await page.reload();
  await expect(page.locator('.points-panel')).toHaveCount(0);
- await page.click('[data-view=earnings]');
+ await openBoard(page);
  await expect(page.locator('h1')).toHaveText('All-Time Leaderboard');
  const table=page.locator('.points-panel table');
  await expect(table.locator('th')).toHaveText(['Rank','Player','Tournaments played','Buy-ins','Rebuys','Add-ons','In the points','Total points']);
@@ -48,7 +81,7 @@ test('Rank gross tournament points independently of finish counts and export a P
  expect(await file.failure()).toBeNull();
  expect(await page.evaluate(()=>{const t=current();return tournamentPoints([{...t,deal:{mode:'equal'}}]).rows.map(p=>p.rank)})).toEqual([1,1]);
  await page.reload();
- await page.click('[data-view=earnings]');
+ await openBoard(page);
  await expect(table.locator('.prize-total')).toHaveCount(0);
  await expect(toggle).toHaveText('Show earnings');
  await page.click('[data-view=overview]');
@@ -86,7 +119,7 @@ test('Leaderboard shows all ranks in a single table',async({page})=>{
    localStorage.setItem('gspr.room.v1',JSON.stringify({selected:'test',tournaments:[event]}));
  });
  await page.reload();
- await page.click('[data-view=earnings]');
+ await openBoard(page);
  await expect(page.locator('.champions')).toHaveCount(0);
  await expect(page.locator('.points-panel tbody tr:visible td:first-child')).toHaveText(['1','2','3','4']);
  await expect(page.locator('.points-panel tbody tr:visible td:nth-child(2)')).toHaveText(['A','B','C','D']);
